@@ -268,7 +268,9 @@ class LaporanPekerjaanController extends Controller
     /**
      * Periksa apakah waktu sekarang berada di luar sesi penugasan.
      *
-     * Mengembalikan string pesan error jika di luar sesi, atau null jika valid.
+     * - Jika sesi belum mulai  → kembalikan pesan error (tidak boleh kirim lebih awal).
+     * - Jika sesi sudah lewat  → tetap null (boleh kirim meski terlambat).
+     * - Jika sedang dalam sesi → null (boleh).
      *
      * @param  string  $jamMulai  Format "HH:MM"
      * @param  string  $jamSelesai  Format "HH:MM"
@@ -277,19 +279,15 @@ class LaporanPekerjaanController extends Controller
     {
         $sekarangMenit = $this->jamKeMenit(now()->format('H:i'));
         $mulaiMenit = $this->jamKeMenit($jamMulai);
-        $selesaiMenit = $this->jamKeMenit($jamSelesai);
 
-        // Sesi malam melewati tengah malam (mis. 22:00–06:00)
-        $dalamSesi = ($mulaiMenit <= $selesaiMenit)
-            ? ($sekarangMenit >= $mulaiMenit && $sekarangMenit < $selesaiMenit)
-            : ($sekarangMenit >= $mulaiMenit || $sekarangMenit < $selesaiMenit);
+        $belumMulai = ($sekarangMenit < $mulaiMenit);
 
-        if ($dalamSesi) {
-            return null;
+        if ($belumMulai) {
+            return "Laporan baru bisa dikirim pukul {$jamMulai}. "
+                .'Silakan tunggu hingga sesi Anda dimulai.';
         }
 
-        return "Laporan hanya bisa dikirim pada sesi {$jamMulai}–{$jamSelesai}. "
-            .'Silakan tunggu hingga sesi Anda dimulai.';
+        return null;
     }
 
     /**
