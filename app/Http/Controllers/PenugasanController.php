@@ -127,6 +127,43 @@ class PenugasanController extends Controller
         return response()->json(['message' => 'Penugasan berhasil dihapus.']);
     }
 
+    public function mulai(Request $request, string $id): JsonResponse
+    {
+        $penugasan = Penugasan::with('area')->findOrFail($id);
+
+        // Hanya milik petugas yang login
+        if ($penugasan->id_petugas !== $request->user()->id) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        // Hanya bisa mulai jika masih dijadwalkan
+        if ($penugasan->status_penugasan !== 'dijadwalkan') {
+            return response()->json([
+                'message' => 'Penugasan sudah dimulai atau selesai.',
+            ], 422);
+        }
+
+        // Validasi qr_code_data yang dikirim petugas
+        $validated = $request->validate([
+            'qr_code_data' => 'required|string',
+        ]);
+
+        // Cocokkan QR dengan area penugasan
+        if ($penugasan->area->qr_code_data !== $validated['qr_code_data']) {
+            $namaArea = $penugasan->area->nama_area;
+
+            return response()->json([
+                'message' => "QR ini bukan untuk area {$namaArea}.",
+                'area_seharusnya' => $namaArea,
+            ], 422);
+        }
+
+        $penugasan->update(['status_penugasan' => 'dikerjakan']);
+        $penugasan->load(['area:id,nama_area,kode_area,lokasi', 'petugas:id,nama_lengkap']);
+
+        return response()->json(['data' => $penugasan]);
+    }
+
     public function show(Request $request, string $id): JsonResponse
     {
         $penugasan = Penugasan::with([

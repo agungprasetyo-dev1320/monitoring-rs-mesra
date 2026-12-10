@@ -89,10 +89,8 @@ class LaporanPekerjaanController extends Controller
                 ]);
             }
 
-            // Update status penugasan menjadi dikerjakan
-            if ($penugasan->status_penugasan === 'dijadwalkan') {
-                $penugasan->update(['status_penugasan' => 'dikerjakan']);
-            }
+            // Update status penugasan menjadi selesai saat laporan dikirim
+            $penugasan->update(['status_penugasan' => 'selesai']);
 
             DB::commit();
 

@@ -95,11 +95,44 @@ class AreaController extends Controller
             return response()->json(['message' => 'QR Code tidak dikenali oleh sistem.'], 404);
         }
 
-        $penugasanAktif = Penugasan::where('id_area', $area->id)
+        $hariIni = now()->toDateString();
+        $jamSekarang = now()->format('H:i:s');
+
+        // Semua penugasan hari ini yang belum selesai, urutkan berdasarkan jam mulai.
+        $semuaHariIni = Penugasan::where('id_area', $area->id)
+            ->where('tanggal_tugas', $hariIni)
             ->whereIn('status_penugasan', ['dijadwalkan', 'dikerjakan'])
             ->with('petugas:id,nama_lengkap')
-            ->orderBy('tanggal_tugas')
+            ->orderBy('jam_mulai_rencana')
             ->get();
+
+        // Prioritas 1: penugasan yang jam-nya sedang aktif sekarang (toleransi ±15 menit)
+        $sedangAktif = $semuaHariIni->filter(function ($p) use ($jamSekarang) {
+            $mulaiDenganToleransi = date('H:i:s', strtotime($p->jam_mulai_rencana) - 15 * 60);
+            $selesaiDenganToleransi = date('H:i:s', strtotime($p->jam_selesai_rencana) + 15 * 60);
+
+            return $jamSekarang >= $mulaiDenganToleransi && $jamSekarang <= $selesaiDenganToleransi;
+        })->values();
+
+        if ($sedangAktif->isNotEmpty()) {
+            // Ada shift aktif sekarang — kembalikan hanya shift itu
+            $penugasanAktif = $sedangAktif;
+        } else {
+            // Prioritas 2: shift berikutnya hari ini yang belum dimulai
+            $berikutnya = $semuaHariIni->filter(function ($p) use ($jamSekarang) {
+                return $p->jam_mulai_rencana > $jamSekarang;
+            })->first();
+
+            if ($berikutnya) {
+                // Hanya ambil shift berikutnya (bisa lebih dari 1 jika jam mulai sama)
+                $penugasanAktif = $semuaHariIni->filter(function ($p) use ($berikutnya) {
+                    return $p->jam_mulai_rencana === $berikutnya->jam_mulai_rencana;
+                })->values();
+            } else {
+                // Tidak ada shift — kembalikan kosong
+                $penugasanAktif = collect();
+            }
+        }
 
         return response()->json([
             'data' => [

@@ -44,6 +44,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     Route::middleware('role:petugas')->group(function () {
         Route::get('/penugasan/saya', [PenugasanController::class, 'indexSaya']);
+        Route::patch('/penugasan/{id}/mulai', [PenugasanController::class, 'mulai']);
     });
     Route::middleware('role:supervisor,petugas')->group(function () {
         Route::get('/penugasan/{id}', [PenugasanController::class, 'show']);
