@@ -143,6 +143,15 @@ class PenugasanController extends Controller
             ], 422);
         }
 
+        // Validasi sesi: jam sekarang harus berada dalam rentang sesi penugasan
+        $pelanggaranSesi = $this->cekLuarSesi($penugasan->jam_mulai_rencana, $penugasan->jam_selesai_rencana);
+        if ($pelanggaranSesi !== null) {
+            return response()->json([
+                'message' => $pelanggaranSesi,
+                'error_code' => 'LUAR_SESI',
+            ], 422);
+        }
+
         // Validasi qr_code_data yang dikirim petugas
         $validated = $request->validate([
             'qr_code_data' => 'required|string',
@@ -162,6 +171,43 @@ class PenugasanController extends Controller
         $penugasan->load(['area:id,nama_area,kode_area,lokasi', 'petugas:id,nama_lengkap']);
 
         return response()->json(['data' => $penugasan]);
+    }
+
+    /**
+     * Periksa apakah waktu sekarang berada di luar sesi penugasan.
+     *
+     * Mengembalikan string pesan error jika di luar sesi, atau null jika valid.
+     *
+     * @param  string  $jamMulai  Format "HH:MM"
+     * @param  string  $jamSelesai  Format "HH:MM"
+     */
+    private function cekLuarSesi(string $jamMulai, string $jamSelesai): ?string
+    {
+        $sekarangMenit = $this->jamKeMenit(now()->format('H:i'));
+        $mulaiMenit = $this->jamKeMenit($jamMulai);
+        $selesaiMenit = $this->jamKeMenit($jamSelesai);
+
+        // Sesi malam melewati tengah malam (mis. 22:00–06:00)
+        $dalamSesi = ($mulaiMenit <= $selesaiMenit)
+            ? ($sekarangMenit >= $mulaiMenit && $sekarangMenit < $selesaiMenit)
+            : ($sekarangMenit >= $mulaiMenit || $sekarangMenit < $selesaiMenit);
+
+        if ($dalamSesi) {
+            return null;
+        }
+
+        return "Tugas ini hanya bisa dimulai pada sesi {$jamMulai}–{$jamSelesai}. "
+            .'Silakan tunggu hingga sesi Anda dimulai.';
+    }
+
+    /**
+     * Konversi jam format "HH:MM" ke menit sejak tengah malam.
+     */
+    private function jamKeMenit(string $jam): int
+    {
+        [$h, $m] = array_map('intval', explode(':', $jam));
+
+        return $h * 60 + $m;
     }
 
     public function show(Request $request, string $id): JsonResponse

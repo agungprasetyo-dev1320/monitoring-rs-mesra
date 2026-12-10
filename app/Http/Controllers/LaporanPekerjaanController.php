@@ -64,6 +64,23 @@ class LaporanPekerjaanController extends Controller
             return response()->json(['message' => 'Akses ditolak. Penugasan bukan milik Anda.'], 403);
         }
 
+        // Penugasan harus dalam status dikerjakan sebelum bisa dilaporkan
+        if ($penugasan->status_penugasan !== 'dikerjakan') {
+            return response()->json([
+                'message' => 'Penugasan belum dimulai atau sudah selesai. Mulai tugas terlebih dahulu.',
+                'error_code' => 'BELUM_MULAI',
+            ], 422);
+        }
+
+        // Validasi sesi: jam sekarang harus berada dalam rentang sesi penugasan
+        $pelanggaranSesi = $this->cekLuarSesi($penugasan->jam_mulai_rencana, $penugasan->jam_selesai_rencana);
+        if ($pelanggaranSesi !== null) {
+            return response()->json([
+                'message' => $pelanggaranSesi,
+                'error_code' => 'LUAR_SESI',
+            ], 422);
+        }
+
         DB::beginTransaction();
         try {
             // Buat laporan dengan server timestamp
@@ -246,5 +263,42 @@ class LaporanPekerjaanController extends Controller
             DB::rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Periksa apakah waktu sekarang berada di luar sesi penugasan.
+     *
+     * Mengembalikan string pesan error jika di luar sesi, atau null jika valid.
+     *
+     * @param  string  $jamMulai  Format "HH:MM"
+     * @param  string  $jamSelesai  Format "HH:MM"
+     */
+    private function cekLuarSesi(string $jamMulai, string $jamSelesai): ?string
+    {
+        $sekarangMenit = $this->jamKeMenit(now()->format('H:i'));
+        $mulaiMenit = $this->jamKeMenit($jamMulai);
+        $selesaiMenit = $this->jamKeMenit($jamSelesai);
+
+        // Sesi malam melewati tengah malam (mis. 22:00–06:00)
+        $dalamSesi = ($mulaiMenit <= $selesaiMenit)
+            ? ($sekarangMenit >= $mulaiMenit && $sekarangMenit < $selesaiMenit)
+            : ($sekarangMenit >= $mulaiMenit || $sekarangMenit < $selesaiMenit);
+
+        if ($dalamSesi) {
+            return null;
+        }
+
+        return "Laporan hanya bisa dikirim pada sesi {$jamMulai}–{$jamSelesai}. "
+            .'Silakan tunggu hingga sesi Anda dimulai.';
+    }
+
+    /**
+     * Konversi jam format "HH:MM" ke menit sejak tengah malam.
+     */
+    private function jamKeMenit(string $jam): int
+    {
+        [$h, $m] = array_map('intval', explode(':', $jam));
+
+        return $h * 60 + $m;
     }
 }
