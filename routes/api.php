@@ -4,6 +4,7 @@ use App\Http\Controllers\AreaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LaporanAreaKotorController;
+use App\Http\Controllers\LaporanKekuranganController;
 use App\Http\Controllers\LaporanPekerjaanController;
 use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PetugasController;
@@ -91,6 +92,18 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/laporan-area-kotor/{id}', [LaporanAreaKotorController::class, 'show']);
     });
 
+    // Laporan Kekurangan routes
+    Route::middleware('role:petugas')->get('/laporan-kekurangan/saya', [LaporanKekuranganController::class, 'indexSaya']);
+    Route::middleware('role:supervisor')->group(function () {
+        Route::get('/laporan-kekurangan', [LaporanKekuranganController::class, 'index']);
+        Route::patch('/laporan-kekurangan/{id}/status', [LaporanKekuranganController::class, 'updateStatus']);
+    });
+    Route::middleware('role:petugas')->group(function () {
+        Route::post('/laporan-kekurangan', [LaporanKekuranganController::class, 'store']);
+        Route::delete('/laporan-kekurangan/{id}', [LaporanKekuranganController::class, 'destroy']);
+    });
+    Route::middleware('role:supervisor,petugas')->get('/laporan-kekurangan/{id}', [LaporanKekuranganController::class, 'show']);
+
     // Dashboard routes
     Route::middleware('role:supervisor')->group(function () {
         Route::get('/dashboard/penugasan-hari-ini', [DashboardController::class, 'penugasanHariIni']);
@@ -113,5 +126,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/rekap/ringkasan', [RekapsController::class, 'ringkasan']);
         Route::get('/rekap/per-area', [RekapsController::class, 'perArea']);
         Route::get('/rekap/riwayat', [RekapsController::class, 'riwayat']);
+        Route::get('/rekap/monitoring-kebersihan', [RekapsController::class, 'monitoringKebersihan']);
+        Route::get('/manajemen/dashboard', [DashboardController::class, 'manajemenDashboard']);
+        Route::get('/manajemen/statistik-petugas', [DashboardController::class, 'statistikPetugas']);
+        // Daftar petugas (read-only) untuk filter rekap
+        Route::get('/manajemen/petugas', [PetugasController::class, 'index']);
     });
 });

@@ -30,7 +30,12 @@ class PenugasanController extends Controller
     public function indexSaya(Request $request): JsonResponse
     {
         $penugasan = Penugasan::where('id_petugas', $request->user()->id)
-            ->with(['area:id,nama_area,kode_area,lokasi'])
+            ->with([
+                'area:id,nama_area,kode_area,lokasi',
+                'laporanPekerjaan' => function ($q) {
+                    $q->latest('waktu_lapor')->with(['verifikasi']);
+                },
+            ])
             ->orderBy('tanggal_tugas', 'desc')
             ->get();
 
