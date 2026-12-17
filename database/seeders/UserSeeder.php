@@ -12,7 +12,7 @@ class UserSeeder extends Seeder
     {
         User::create([
             'nama_lengkap' => 'Supervisor RS Mesra',
-            'email' => 'supervisor@rs-mesra.id',
+            'email' => 'supervisor@rsmesra.id',
             'password' => Hash::make('password123'),
             'peran' => 'supervisor',
             'nomor_telepon' => '081234567890',
@@ -21,7 +21,7 @@ class UserSeeder extends Seeder
 
         User::create([
             'nama_lengkap' => 'Ahmad Petugas Kebersihan',
-            'email' => 'petugas1@rs-mesra.id',
+            'email' => 'petugas1@rsmesra.id',
             'password' => Hash::make('password123'),
             'peran' => 'petugas',
             'nomor_telepon' => '081234567891',
@@ -30,7 +30,7 @@ class UserSeeder extends Seeder
 
         User::create([
             'nama_lengkap' => 'Budi Petugas Kebersihan',
-            'email' => 'petugas2@rs-mesra.id',
+            'email' => 'petugas2@rsmesra.id',
             'password' => Hash::make('password123'),
             'peran' => 'petugas',
             'nomor_telepon' => '081234567892',
@@ -39,7 +39,7 @@ class UserSeeder extends Seeder
 
         User::create([
             'nama_lengkap' => 'Manager RS Mesra',
-            'email' => 'manajemen@rs-mesra.id',
+            'email' => 'manajemen@rsmesra.id',
             'password' => Hash::make('password123'),
             'peran' => 'manajemen',
             'nomor_telepon' => '081234567893',

@@ -3,21 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\PetugasService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
 class PetugasController extends Controller
 {
+    public function __construct(private readonly PetugasService $petugasService) {}
+
     /**
      * Daftar semua petugas (aktif & nonaktif).
      */
     public function index(): JsonResponse
     {
-        $petugas = User::where('peran', 'petugas')
-            ->orderBy('nama_lengkap')
-            ->get(['id', 'nama_lengkap', 'email', 'nomor_telepon', 'status_aktif', 'created_at']);
+        $petugas = $this->petugasService->index();
 
         return response()->json(['data' => $petugas]);
     }
@@ -46,14 +46,7 @@ class PetugasController extends Controller
             'nomor_telepon' => 'nullable|string|max:20',
         ]);
 
-        $petugas = User::create([
-            'nama_lengkap' => $validated['nama_lengkap'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'peran' => 'petugas',
-            'nomor_telepon' => $validated['nomor_telepon'] ?? null,
-            'status_aktif' => true,
-        ]);
+        $petugas = $this->petugasService->store($validated);
 
         return response()->json([
             'data' => $petugas->only(['id', 'nama_lengkap', 'email', 'nomor_telepon', 'status_aktif']),
@@ -74,10 +67,10 @@ class PetugasController extends Controller
             'nomor_telepon' => 'nullable|string|max:20',
         ]);
 
-        $petugas->update($validated);
+        $petugas = $this->petugasService->update($petugas, $validated);
 
         return response()->json([
-            'data' => $petugas->fresh()->only(['id', 'nama_lengkap', 'email', 'nomor_telepon', 'status_aktif']),
+            'data' => $petugas->only(['id', 'nama_lengkap', 'email', 'nomor_telepon', 'status_aktif']),
         ]);
     }
 
@@ -93,13 +86,15 @@ class PetugasController extends Controller
             'status_aktif' => 'required|boolean',
         ]);
 
+        // Set status sesuai request (bukan toggle bebas) agar idempoten.
         $petugas->update(['status_aktif' => $request->boolean('status_aktif')]);
+        $petugas = $petugas->fresh();
 
-        $aksi = $petugas->fresh()->status_aktif ? 'diaktifkan' : 'dinonaktifkan';
+        $aksi = $petugas->status_aktif ? 'diaktifkan' : 'dinonaktifkan';
 
         return response()->json([
             'message' => "Petugas berhasil {$aksi}.",
-            'data' => $petugas->fresh()->only(['id', 'nama_lengkap', 'status_aktif']),
+            'data' => $petugas->only(['id', 'nama_lengkap', 'status_aktif']),
         ]);
     }
 
@@ -110,11 +105,11 @@ class PetugasController extends Controller
     {
         $petugas = User::where('peran', 'petugas')->findOrFail($id);
 
-        $request->validate([
+        $validated = $request->validate([
             'password' => ['required', 'string', Password::min(8), 'confirmed'],
         ]);
 
-        $petugas->update(['password' => Hash::make($request->password)]);
+        $this->petugasService->resetPassword($petugas, $validated);
 
         return response()->json(['message' => 'Password petugas berhasil direset.']);
     }
@@ -125,7 +120,8 @@ class PetugasController extends Controller
     public function destroy(string $id): JsonResponse
     {
         $petugas = User::where('peran', 'petugas')->findOrFail($id);
-        $petugas->delete();
+
+        $this->petugasService->destroy($petugas);
 
         return response()->json(['message' => 'Petugas berhasil dihapus.']);
     }

@@ -2,51 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\LaporanAreaKotor;
 use App\Models\LaporanPekerjaan;
 use App\Models\Penugasan;
 use App\Models\User;
+use App\Services\DashboardService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
+    public function __construct(private DashboardService $dashboardService) {}
+
     public function penugasanHariIni(): JsonResponse
     {
-        $today = now()->toDateString();
-
-        $counts = Penugasan::select('status_penugasan', DB::raw('count(*) as total'))
-            ->whereDate('tanggal_tugas', $today)
-            ->groupBy('status_penugasan')
-            ->pluck('total', 'status_penugasan')
-            ->toArray();
-
-        return response()->json([
-            'data' => [
-                'tanggal' => $today,
-                'dijadwalkan' => $counts['dijadwalkan'] ?? 0,
-                'dikerjakan' => $counts['dikerjakan'] ?? 0,
-                'selesai' => $counts['selesai'] ?? 0,
-                'total' => array_sum($counts),
-            ],
-        ]);
+        return response()->json(['data' => $this->dashboardService->penugasanHariIni()]);
     }
 
     public function laporanAreaKotor(): JsonResponse
     {
-        $counts = LaporanAreaKotor::select('status_tindak_lanjut', DB::raw('count(*) as total'))
-            ->groupBy('status_tindak_lanjut')
-            ->pluck('total', 'status_tindak_lanjut')
-            ->toArray();
-
-        return response()->json([
-            'data' => [
-                'baru' => $counts['baru'] ?? 0,
-                'diproses' => $counts['diproses'] ?? 0,
-                'selesai' => $counts['selesai'] ?? 0,
-                'total' => array_sum($counts),
-            ],
-        ]);
+        return response()->json(['data' => $this->dashboardService->laporanAreaKotor()]);
     }
 
     // ── Dashboard Manajemen ───────────────────────────────────────
@@ -60,60 +33,7 @@ class DashboardController extends Controller
      */
     public function manajemenDashboard(): JsonResponse
     {
-        $today = now()->toDateString();
-
-        // Petugas aktif
-        $petugasAktif = User::where('peran', 'petugas')
-            ->where('status_aktif', true)
-            ->count();
-
-        $petugasTotal = User::where('peran', 'petugas')->count();
-
-        // Penugasan hari ini
-        $penugasanCounts = Penugasan::select('status_penugasan', DB::raw('count(*) as total'))
-            ->whereDate('tanggal_tugas', $today)
-            ->groupBy('status_penugasan')
-            ->pluck('total', 'status_penugasan')
-            ->toArray();
-
-        $tugasSelesai = $penugasanCounts['selesai'] ?? 0;
-        $tugasDijadwalkan = $penugasanCounts['dijadwalkan'] ?? 0;
-        $tugasDikerjakan = $penugasanCounts['dikerjakan'] ?? 0;
-        $tugasTotal = array_sum($penugasanCounts);
-        $tugasBelumSelesai = $tugasDijadwalkan + $tugasDikerjakan;
-
-        // Pekerjaan menunggu verifikasi
-        $menungguVerifikasi = LaporanPekerjaan::where('status_laporan', 'menunggu')->count();
-
-        // Kondisi kebersihan (laporan area kotor)
-        $kebersihan = LaporanAreaKotor::select('status_tindak_lanjut', DB::raw('count(*) as total'))
-            ->groupBy('status_tindak_lanjut')
-            ->pluck('total', 'status_tindak_lanjut')
-            ->toArray();
-
-        return response()->json([
-            'data' => [
-                'tanggal' => $today,
-                'petugas' => [
-                    'aktif' => $petugasAktif,
-                    'total' => $petugasTotal,
-                ],
-                'penugasan_hari_ini' => [
-                    'total' => $tugasTotal,
-                    'selesai' => $tugasSelesai,
-                    'belum_selesai' => $tugasBelumSelesai,
-                    'dijadwalkan' => $tugasDijadwalkan,
-                    'dikerjakan' => $tugasDikerjakan,
-                ],
-                'menunggu_verifikasi' => $menungguVerifikasi,
-                'kondisi_kebersihan' => [
-                    'baru' => $kebersihan['baru'] ?? 0,
-                    'diproses' => $kebersihan['diproses'] ?? 0,
-                    'selesai' => $kebersihan['selesai'] ?? 0,
-                    'total' => array_sum($kebersihan),
-                ],
-            ],
-        ]);
+        return response()->json(['data' => $this->dashboardService->manajemenDashboard()]);
     }
 
     /**

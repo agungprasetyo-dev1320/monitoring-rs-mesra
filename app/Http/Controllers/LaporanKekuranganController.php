@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\FotoKekurangan;
 use App\Models\LaporanKekurangan;
+use App\Services\LaporanKekuranganService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class LaporanKekuranganController extends Controller
 {
+    public function __construct(private LaporanKekuranganService $service) {}
+
     // ── Shared relations ─────────────────────────────────────────
 
     private function withRelations()
@@ -68,53 +67,19 @@ class LaporanKekuranganController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate([
-            'nama_item'         => 'required|string|max:200',
+        $validated = $request->validate([
+            'nama_item' => 'required|string|max:200',
             'jumlah_dibutuhkan' => 'required|integer|min:1|max:9999',
-            'satuan'            => 'required|string|max:50',
-            'catatan'           => 'nullable|string|max:1000',
-            'foto'              => 'nullable|array|max:3',
-            'foto.*'            => 'file|mimes:jpeg,jpg,png,webp|max:5120',
+            'satuan' => 'required|string|max:50',
+            'catatan' => 'nullable|string|max:1000',
+            'foto' => 'nullable|array|max:3',
+            'foto.*' => 'file|mimes:jpeg,jpg,png,webp|max:5120',
         ]);
 
-        DB::beginTransaction();
-        try {
-            $laporan = LaporanKekurangan::create([
-                'id_petugas'        => $request->user()->id,
-                'nama_item'         => $request->nama_item,
-                'jumlah_dibutuhkan' => $request->jumlah_dibutuhkan,
-                'satuan'            => $request->satuan,
-                'catatan'           => $request->catatan,
-                'status'            => 'baru',
-                'waktu_lapor'       => now(),
-            ]);
+        $files = $request->hasFile('foto') ? $request->file('foto') : [];
+        $laporan = $this->service->store($request->user(), $validated, $files);
 
-            if ($request->hasFile('foto')) {
-                foreach ($request->file('foto') as $file) {
-                    $ext      = $file->getClientOriginalExtension();
-                    $filename = Str::uuid().'.'.$ext;
-                    $path     = $file->storeAs(
-                        "laporan_kekurangan/{$laporan->id}",
-                        $filename,
-                        'public'
-                    );
-                    FotoKekurangan::create([
-                        'id_kekurangan' => $laporan->id,
-                        'path_foto'     => $path,
-                        'waktu_unggah'  => now(),
-                    ]);
-                }
-            }
-
-            DB::commit();
-
-            $laporan->load(['petugas:id,nama_lengkap', 'foto']);
-
-            return response()->json(['data' => $laporan], 201);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            throw $e;
-        }
+        return response()->json(['data' => $laporan], 201);
     }
 
     // ── Update status + respons — supervisor ──────────────────────
@@ -123,39 +88,16 @@ class LaporanKekuranganController extends Controller
     {
         $laporan = LaporanKekurangan::findOrFail($id);
 
-        $request->validate([
-            'status'           => 'required|in:diproses,selesai',
-            'catatan_respons'  => 'nullable|string|max:1000',
+        $validated = $request->validate([
+            'status' => 'required|in:diproses,selesai',
+            'catatan_respons' => 'nullable|string|max:1000',
         ]);
 
-        $newStatus     = $request->status;
-        $currentStatus = $laporan->status;
-
-        $allowedTransitions = [
-            'baru'     => 'diproses',
-            'diproses' => 'selesai',
-        ];
-
-        if (! isset($allowedTransitions[$currentStatus])
-            || $allowedTransitions[$currentStatus] !== $newStatus) {
-            return response()->json([
-                'message' => 'Transisi status tidak valid.',
-                'errors'  => [
-                    'status' => [
-                        "Transisi dari '{$currentStatus}' ke '{$newStatus}' tidak diizinkan.",
-                        'Transisi yang diizinkan: baru → diproses, diproses → selesai.',
-                    ],
-                ],
-            ], 422);
-        }
-
-        $laporan->update([
-            'status'           => $newStatus,
-            'catatan_respons'  => $request->catatan_respons ?? $laporan->catatan_respons,
-            'updated_status_at' => now(),
-        ]);
-
-        $laporan->load(['petugas:id,nama_lengkap', 'foto']);
+        $laporan = $this->service->updateStatus(
+            $laporan,
+            $validated['status'],
+            $validated['catatan_respons'] ?? null
+        );
 
         return response()->json(['data' => $laporan]);
     }
@@ -170,26 +112,8 @@ class LaporanKekuranganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        if ($laporan->status !== 'baru') {
-            return response()->json([
-                'message' => 'Laporan tidak dapat dihapus karena sudah diproses.',
-            ], 422);
-        }
+        $this->service->destroy($request->user(), $laporan);
 
-        DB::beginTransaction();
-        try {
-            foreach ($laporan->foto as $foto) {
-                Storage::disk('public')->delete($foto->path_foto);
-            }
-
-            $laporan->delete();
-
-            DB::commit();
-
-            return response()->json(['message' => 'Laporan berhasil dihapus.']);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            throw $e;
-        }
+        return response()->json(['message' => 'Laporan berhasil dihapus.']);
     }
 }

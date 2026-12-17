@@ -4,22 +4,25 @@ namespace App\Http\Controllers;
 
 use App\Models\Area;
 use App\Models\Penugasan;
+use App\Services\AreaService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class AreaController extends Controller
 {
+    public function __construct(private readonly AreaService $areaService) {}
+
     public function index(): JsonResponse
     {
-        $areas = Area::orderBy('nama_area')->get();
+        $areas = $this->areaService->index();
 
         return response()->json(['data' => $areas]);
     }
 
     public function indexAktif(): JsonResponse
     {
-        $areas = Area::where('status_aktif', true)->orderBy('nama_area')->get();
+        $areas = $this->areaService->index(['aktif' => true]);
 
         return response()->json(['data' => $areas]);
     }
@@ -34,10 +37,7 @@ class AreaController extends Controller
             'deskripsi' => 'nullable|string|max:500',
         ]);
 
-        $validated['status_aktif'] = true;
-        $validated['qr_code_data'] = 'AREA-'.strtoupper($validated['kode_area']).'-'.strtoupper(Str::random(8));
-
-        $area = Area::create($validated);
+        $area = $this->areaService->store($validated);
 
         return response()->json(['data' => $area], 201);
     }
@@ -61,17 +61,17 @@ class AreaController extends Controller
             'deskripsi' => 'nullable|string|max:500',
         ]);
 
-        $area->update($validated);
+        $area = $this->areaService->update($area, $validated);
 
-        return response()->json(['data' => $area->fresh()]);
+        return response()->json(['data' => $area]);
     }
 
     public function toggleStatus(string $id): JsonResponse
     {
         $area = Area::findOrFail($id);
-        $area->update(['status_aktif' => ! $area->status_aktif]);
+        $area = $this->areaService->toggleStatus($area);
 
-        return response()->json(['data' => $area->fresh()]);
+        return response()->json(['data' => $area]);
     }
 
     public function qrcode(string $id): JsonResponse
@@ -89,9 +89,9 @@ class AreaController extends Controller
 
     public function qrscan(string $kode): JsonResponse
     {
-        $area = Area::where('qr_code_data', $kode)->first();
-
-        if (! $area) {
+        try {
+            $area = $this->areaService->qrscanResolve($kode);
+        } catch (ModelNotFoundException) {
             return response()->json(['message' => 'QR Code tidak dikenali oleh sistem.'], 404);
         }
 

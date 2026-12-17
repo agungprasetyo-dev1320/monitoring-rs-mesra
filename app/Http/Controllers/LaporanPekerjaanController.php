@@ -2,17 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\FotoLaporan;
 use App\Models\LaporanPekerjaan;
 use App\Models\Penugasan;
+use App\Services\LaporanPekerjaanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class LaporanPekerjaanController extends Controller
 {
+    public function __construct(
+        private readonly LaporanPekerjaanService $laporanPekerjaanService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $query = LaporanPekerjaan::with([
@@ -58,66 +61,35 @@ class LaporanPekerjaanController extends Controller
             'foto.*' => 'required|file|mimes:jpeg,jpg,png,webp|max:5120',
         ]);
 
-        // Cek penugasan milik petugas yang login
         $penugasan = Penugasan::findOrFail($validated['id_penugasan']);
-        if ($penugasan->id_petugas !== $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak. Penugasan bukan milik Anda.'], 403);
-        }
 
-        // Penugasan harus dalam status dikerjakan sebelum bisa dilaporkan
-        if ($penugasan->status_penugasan !== 'dikerjakan') {
-            return response()->json([
-                'message' => 'Penugasan belum dimulai atau sudah selesai. Mulai tugas terlebih dahulu.',
-                'error_code' => 'BELUM_MULAI',
-            ], 422);
-        }
-
-        // Validasi sesi: jam sekarang harus berada dalam rentang sesi penugasan
-        $pelanggaranSesi = $this->cekLuarSesi($penugasan->jam_mulai_rencana, $penugasan->jam_selesai_rencana);
-        if ($pelanggaranSesi !== null) {
-            return response()->json([
-                'message' => $pelanggaranSesi,
-                'error_code' => 'LUAR_SESI',
-            ], 422);
-        }
-
-        DB::beginTransaction();
         try {
-            // Buat laporan dengan server timestamp
-            $laporan = LaporanPekerjaan::create([
-                'id_penugasan' => $validated['id_penugasan'],
-                'id_petugas' => $request->user()->id,
-                'waktu_lapor' => now(),
-                'catatan_pekerjaan' => $validated['catatan_pekerjaan'] ?? null,
-                'status_laporan' => 'menunggu',
-            ]);
+            $laporan = $this->laporanPekerjaanService->store(
+                $request->user(),
+                $penugasan,
+                $validated,
+                $request->file('foto'),
+            );
+        } catch (HttpException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
+        } catch (ValidationException $e) {
+            $firstMessage = collect($e->errors())->flatten()->first();
 
-            // Simpan setiap foto
-            foreach ($request->file('foto') as $file) {
-                $ext = $file->getClientOriginalExtension();
-                $filename = Str::uuid().'.'.$ext;
-                $path = $file->storeAs("laporan_pekerjaan/{$laporan->id}", $filename, 'public');
+            $errorCode = match (true) {
+                str_contains($firstMessage ?? '', 'Mulai tugas') => 'BELUM_MULAI',
+                str_contains($firstMessage ?? '', 'bisa dikirim pukul') => 'LUAR_SESI',
+                default => null,
+            };
 
-                FotoLaporan::create([
-                    'id_laporan' => $laporan->id,
-                    'path_foto' => $path,
-                    'keterangan_foto' => null,
-                    'waktu_unggah' => now(),
-                ]);
+            $payload = ['message' => $firstMessage];
+            if ($errorCode !== null) {
+                $payload['error_code'] = $errorCode;
             }
 
-            // Update status penugasan menjadi selesai saat laporan dikirim
-            $penugasan->update(['status_penugasan' => 'selesai']);
-
-            DB::commit();
-
-            $laporan->load(['foto', 'penugasan.area:id,nama_area']);
-
-            return response()->json(['data' => $laporan], 201);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            throw $e;
+            return response()->json($payload, 422);
         }
+
+        return response()->json(['data' => $laporan], 201);
     }
 
     public function show(Request $request, string $id): JsonResponse
@@ -146,18 +118,6 @@ class LaporanPekerjaanController extends Controller
     {
         $laporan = LaporanPekerjaan::with('foto')->findOrFail($id);
 
-        // Hanya milik petugas sendiri
-        if ($laporan->id_petugas !== $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
-
-        // Hanya laporan yang masih menunggu yang bisa diubah
-        if ($laporan->status_laporan !== 'menunggu') {
-            return response()->json([
-                'message' => 'Laporan tidak dapat diubah karena sudah diverifikasi.',
-            ], 422);
-        }
-
         $request->validate([
             'catatan_pekerjaan' => 'nullable|string|max:1000',
             'foto_baru' => 'nullable|array',
@@ -166,60 +126,23 @@ class LaporanPekerjaanController extends Controller
             'hapus_foto_ids.*' => 'integer',
         ]);
 
-        DB::beginTransaction();
         try {
-            // Update catatan
-            $laporan->update([
-                'catatan_pekerjaan' => $request->input('catatan_pekerjaan'),
-            ]);
+            $laporan = $this->laporanPekerjaanService->update(
+                $request->user(),
+                $laporan,
+                $request->only('catatan_pekerjaan'),
+                $request->hasFile('foto_baru') ? $request->file('foto_baru') : [],
+                $request->input('hapus_foto_ids', []),
+            );
+        } catch (HttpException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
+        } catch (ValidationException $e) {
+            $firstMessage = collect($e->errors())->flatten()->first();
 
-            // Hapus foto yang diminta
-            if ($request->filled('hapus_foto_ids')) {
-                foreach ($request->hapus_foto_ids as $fotoId) {
-                    $foto = FotoLaporan::where('id', $fotoId)
-                        ->where('id_laporan', $laporan->id)
-                        ->first();
-                    if ($foto) {
-                        Storage::disk('public')->delete($foto->path_foto);
-                        $foto->delete();
-                    }
-                }
-            }
-
-            // Tambah foto baru jika ada
-            if ($request->hasFile('foto_baru')) {
-                foreach ($request->file('foto_baru') as $file) {
-                    $ext = $file->getClientOriginalExtension();
-                    $filename = Str::uuid().'.'.$ext;
-                    $path = $file->storeAs("laporan_pekerjaan/{$laporan->id}", $filename, 'public');
-
-                    FotoLaporan::create([
-                        'id_laporan' => $laporan->id,
-                        'path_foto' => $path,
-                        'keterangan_foto' => null,
-                        'waktu_unggah' => now(),
-                    ]);
-                }
-            }
-
-            // Pastikan minimal 1 foto masih ada
-            if ($laporan->fresh()->foto()->count() === 0) {
-                DB::rollBack();
-
-                return response()->json([
-                    'message' => 'Laporan harus memiliki minimal 1 foto.',
-                ], 422);
-            }
-
-            DB::commit();
-
-            $laporan->load(['foto', 'penugasan.area:id,nama_area']);
-
-            return response()->json(['data' => $laporan]);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            throw $e;
+            return response()->json(['message' => $firstMessage], 422);
         }
+
+        return response()->json(['data' => $laporan]);
     }
 
     /**
@@ -230,73 +153,16 @@ class LaporanPekerjaanController extends Controller
     {
         $laporan = LaporanPekerjaan::with('foto')->findOrFail($id);
 
-        if ($laporan->id_petugas !== $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
-
-        if ($laporan->status_laporan !== 'menunggu') {
-            return response()->json([
-                'message' => 'Laporan tidak dapat dihapus karena sudah diverifikasi.',
-            ], 422);
-        }
-
-        DB::beginTransaction();
         try {
-            // Hapus semua file foto dari storage
-            foreach ($laporan->foto as $foto) {
-                Storage::disk('public')->delete($foto->path_foto);
-            }
+            $this->laporanPekerjaanService->destroy($request->user(), $laporan);
+        } catch (HttpException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
+        } catch (ValidationException $e) {
+            $firstMessage = collect($e->errors())->flatten()->first();
 
-            // Hapus record laporan (foto terhapus cascade)
-            $laporan->delete();
-
-            // Jika penugasan tidak punya laporan lain, kembalikan ke 'dijadwalkan'
-            $penugasan = Penugasan::find($laporan->id_penugasan);
-            if ($penugasan && $penugasan->laporanPekerjaan()->count() === 0) {
-                $penugasan->update(['status_penugasan' => 'dijadwalkan']);
-            }
-
-            DB::commit();
-
-            return response()->json(['message' => 'Laporan berhasil dihapus.']);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            throw $e;
-        }
-    }
-
-    /**
-     * Periksa apakah waktu sekarang berada di luar sesi penugasan.
-     *
-     * - Jika sesi belum mulai  → kembalikan pesan error (tidak boleh kirim lebih awal).
-     * - Jika sesi sudah lewat  → tetap null (boleh kirim meski terlambat).
-     * - Jika sedang dalam sesi → null (boleh).
-     *
-     * @param  string  $jamMulai  Format "HH:MM"
-     * @param  string  $jamSelesai  Format "HH:MM"
-     */
-    private function cekLuarSesi(string $jamMulai, string $jamSelesai): ?string
-    {
-        $sekarangMenit = $this->jamKeMenit(now()->format('H:i'));
-        $mulaiMenit = $this->jamKeMenit($jamMulai);
-
-        $belumMulai = ($sekarangMenit < $mulaiMenit);
-
-        if ($belumMulai) {
-            return "Laporan baru bisa dikirim pukul {$jamMulai}. "
-                .'Silakan tunggu hingga sesi Anda dimulai.';
+            return response()->json(['message' => $firstMessage], 422);
         }
 
-        return null;
-    }
-
-    /**
-     * Konversi jam format "HH:MM" ke menit sejak tengah malam.
-     */
-    private function jamKeMenit(string $jam): int
-    {
-        [$h, $m] = array_map('intval', explode(':', $jam));
-
-        return $h * 60 + $m;
+        return response()->json(['message' => 'Laporan berhasil dihapus.']);
     }
 }
