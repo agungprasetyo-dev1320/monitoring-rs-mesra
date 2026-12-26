@@ -32,7 +32,7 @@
 
                 @if ($laporan->foto->isNotEmpty())
                     <div class="mb-4">
-                        <x-photo-grid :photos="$laporan->foto->pluck('path')->toArray()" />
+                        <x-photo-grid :photos="$laporan->foto" />
                     </div>
                 @endif
 

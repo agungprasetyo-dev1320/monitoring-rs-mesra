@@ -11,8 +11,8 @@
             <div class="detail-item"><dt>Petugas</dt><dd>{{ $penugasan->petugas?->nama_lengkap ?? '-' }}</dd></div>
             <div class="detail-item"><dt>Area</dt><dd>{{ $penugasan->area?->nama_area ?? '-' }} ({{ $penugasan->area?->kode_area ?? '' }})</dd></div>
             <div class="detail-item"><dt>Tanggal</dt><dd>{{ $penugasan->tanggal_tugas->format('d/m/Y') }}</dd></div>
-            <div class="detail-item"><dt>Jam Rencana</dt><dd>{{ $penugasan->jam_mulai_rencana }} – {{ $penugasan->jam_selesai_rencana }}</dd></div>
-            <div class="detail-item"><dt>Status</dt><dd><x-status-pill :status="$penugasan->status_penugasan" /></dd></div>
+            <div class="detail-item"><dt>Jam Rencana</dt><dd>{{ substr($penugasan->jam_mulai_rencana, 0, 5) }} – {{ substr($penugasan->jam_selesai_rencana, 0, 5) }}</dd></div>
+            <div class="detail-item"><dt>Status</dt><dd><x-status-pill :status="$statusEfektif" /></dd></div>
             @if ($penugasan->instruksi)
                 <div class="detail-item"><dt>Instruksi</dt><dd>{{ $penugasan->instruksi }}</dd></div>
             @endif
@@ -53,7 +53,7 @@
                         <p class="text-sm mb-2">{{ $laporan->catatan_pekerjaan }}</p>
                     @endif
                     @if ($laporan->foto->isNotEmpty())
-                        <x-photo-grid :photos="$laporan->foto->pluck('path')->toArray()" />
+                        <x-photo-grid :photos="$laporan->foto" />
                     @endif
                     @if ($laporan->verifikasi)
                         <div class="mt-3 p-3 bg-gray-50 rounded">

@@ -24,13 +24,8 @@
                     <p class="text-sm text-gray-600 mb-3">{{ $laporan->catatan_pekerjaan }}</p>
                 @endif
                 @if ($laporan->foto->isNotEmpty())
-                    <div class="flex flex-wrap gap-2 mb-3">
-                        @foreach ($laporan->foto as $foto)
-                            <a href="{{ Storage::disk('public')->url($foto->path) }}" target="_blank">
-                                <img src="{{ Storage::disk('public')->url($foto->path) }}"
-                                     class="w-16 h-16 object-cover rounded-lg border border-gray-200" alt="Foto">
-                            </a>
-                        @endforeach
+                    <div class="mb-3">
+                        <x-photo-grid :photos="$laporan->foto" />
                     </div>
                 @endif
                 @if ($laporan->verifikasi?->catatan_verifikasi)

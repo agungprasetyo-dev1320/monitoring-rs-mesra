@@ -16,8 +16,8 @@ return new class extends Migration
             $table->text('catatan_verifikasi')->nullable();
             $table->timestamp('waktu_verifikasi');
             $table->timestamps();
-            $table->index('id_laporan', 'idx_id_laporan');
-            $table->index('status_verifikasi', 'idx_status_verifikasi');
+            $table->index('id_laporan', 'idx_verifikasi_id_laporan');
+            $table->index('status_verifikasi', 'idx_verifikasi_status');
         });
     }
 

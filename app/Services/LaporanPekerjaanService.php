@@ -48,6 +48,15 @@ class LaporanPekerjaanService
             ]);
         }
 
+        // Tolak jika tanggal penugasan sudah berbeda hari (bukan hari yang sama lagi)
+        $today = now('Asia/Jakarta')->toDateString();
+        if ($penugasan->tanggal_tugas->toDateString() < $today) {
+            throw ValidationException::withMessages([
+                'sesi' => 'Laporan tidak dapat dikirim. Tanggal penugasan sudah lewat.',
+            ]);
+        }
+
+        // Tolak jika belum mencapai jam mulai
         $pesanSesi = $this->cekLuarSesi($penugasan->jam_mulai_rencana);
         if ($pesanSesi !== null) {
             throw ValidationException::withMessages(['sesi' => $pesanSesi]);

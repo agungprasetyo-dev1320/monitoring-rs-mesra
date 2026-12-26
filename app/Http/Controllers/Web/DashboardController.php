@@ -24,7 +24,8 @@ class DashboardController extends Controller
         return view('web.petugas.dashboard', [
             'kartuTugas' => $data['kartuTugas'],
             'kartuLaporan' => $data['kartuLaporan'],
-            'tugasHariIni' => $data['tugasHariIni'],
+            'namaDepan' => explode(' ', trim($user->nama_lengkap ?? 'Petugas'))[0],
+            'now' => now('Asia/Jakarta'),
             'pageTitle' => 'Dasbor',
         ]);
     }
@@ -38,6 +39,7 @@ class DashboardController extends Controller
             'penugasanHariIni' => $this->dashboardService->penugasanHariIni(),
             'laporanAreaKotor' => $this->dashboardService->laporanAreaKotor(),
             'menungguVerifikasi' => $this->dashboardService->menungguVerifikasi(),
+            'now' => now('Asia/Jakarta'),
             'pageTitle' => 'Dasbor',
         ]);
     }

@@ -18,31 +18,52 @@ class KelolaPenugasanController extends Controller
 
     public function index(Request $request): View
     {
-        $query = Penugasan::with(['petugas:id,nama_lengkap', 'area:id,nama_area'])
-            ->orderByDesc('tanggal_tugas');
+        $tab = $request->input('tab', 'hari_ini');
 
-        if ($request->filled('status')) {
-            $query->where('status_penugasan', $request->input('status'));
+        $filterHariIni = $request->only(['status', 'id_petugas', 'q']);
+        $filterRiwayat = $request->only(['status', 'id_petugas', 'q']);
+
+        if ($tab === 'riwayat') {
+            $penugasans = $this->penugasanService->indexRiwayat($filterRiwayat);
+        } else {
+            $tab = 'hari_ini';
+            $penugasans = $this->penugasanService->indexHariIni($filterHariIni);
         }
 
-        if ($request->filled('tanggal')) {
-            $query->whereDate('tanggal_tugas', $request->input('tanggal'));
-        }
+        $petugasList = User::where('peran', 'petugas')
+            ->where('status_aktif', true)
+            ->orderBy('nama_lengkap')
+            ->get(['id', 'nama_lengkap']);
 
-        $penugasans = $query->get();
+        $areas = Area::where('status_aktif', true)
+            ->orderBy('nama_area')
+            ->get(['id', 'nama_area', 'kode_area']);
 
         return view('web.supervisor.penugasan.index', [
             'penugasans' => $penugasans,
-            'filter' => $request->only(['status', 'tanggal']),
+            'tab' => $tab,
+            'filterHariIni' => $filterHariIni,
+            'filterRiwayat' => $filterRiwayat,
+            'petugasList' => $petugasList,
+            'areas' => $areas,
             'pageTitle' => 'Kelola Penugasan',
+            'hariIniLabel' => now('Asia/Jakarta')->translatedFormat('d/m/Y'),
+            'now' => now('Asia/Jakarta'),
         ]);
     }
 
+    /**
+     * Form buat penugasan — dipakai oleh halaman Penjadwalan Bulanan.
+     */
     public function create(): View
     {
-        $petugasList = User::where('peran', 'petugas')->where('status_aktif', true)
-            ->orderBy('nama_lengkap')->get(['id', 'nama_lengkap']);
-        $areas = Area::where('status_aktif', true)->orderBy('nama_area')
+        $petugasList = User::where('peran', 'petugas')
+            ->where('status_aktif', true)
+            ->orderBy('nama_lengkap')
+            ->get(['id', 'nama_lengkap']);
+
+        $areas = Area::where('status_aktif', true)
+            ->orderBy('nama_area')
             ->get(['id', 'nama_area', 'kode_area']);
 
         return view('web.supervisor.penugasan.create', [
@@ -84,8 +105,11 @@ class KelolaPenugasanController extends Controller
             'laporanPekerjaan.verifikasi.supervisor',
         ]);
 
+        $statusEfektif = $this->penugasanService->statusEfektif($penugasan);
+
         return view('web.supervisor.penugasan.show', [
             'penugasan' => $penugasan,
+            'statusEfektif' => $statusEfektif,
             'pageTitle' => 'Detail Penugasan',
         ]);
     }

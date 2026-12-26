@@ -18,8 +18,8 @@ return new class extends Migration
             $table->boolean('status_aktif')->default(true);
             $table->string('qr_code_data', 255)->unique();
             $table->timestamps();
-            $table->index('kode_area', 'idx_kode_area');
-            $table->index('status_aktif', 'idx_status_aktif');
+            $table->index('kode_area', 'idx_areas_kode_area');
+            $table->index('status_aktif', 'idx_areas_status_aktif');
         });
     }
 

@@ -6,7 +6,6 @@ use App\Models\LaporanAreaKotor;
 use App\Models\LaporanPekerjaan;
 use App\Models\Penugasan;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class DashboardService
@@ -20,14 +19,13 @@ class DashboardService
      * @return array{
      *     kartuTugas: array{dijadwalkan: int, dikerjakan: int, selesai: int, total: int},
      *     kartuLaporan: array{menunggu: int, minta_revisi: int, disetujui: int, ditolak: int},
-     *     tugasHariIni: Collection,
      * }
      */
     public function petugasDashboard(User $user): array
     {
-        $today = now()->toDateString();
+        $today = now('Asia/Jakarta')->toDateString();
 
-        // Hitung per Status_Penugasan untuk petugas ini hari ini
+        // Hitung per status_penugasan untuk petugas ini hari ini
         $tugasCounts = Penugasan::where('id_petugas', $user->id)
             ->whereDate('tanggal_tugas', $today)
             ->select('status_penugasan', DB::raw('count(*) as total'))
@@ -35,19 +33,12 @@ class DashboardService
             ->pluck('total', 'status_penugasan')
             ->toArray();
 
-        // Hitung per Status_Laporan untuk semua laporan petugas ini
+        // Hitung per status_laporan untuk semua laporan petugas ini
         $laporanCounts = LaporanPekerjaan::where('id_petugas', $user->id)
             ->select('status_laporan', DB::raw('count(*) as total'))
             ->groupBy('status_laporan')
             ->pluck('total', 'status_laporan')
             ->toArray();
-
-        // Koleksi tugas hari ini untuk petugas ini dengan relasi area
-        $tugasHariIni = Penugasan::where('id_petugas', $user->id)
-            ->whereDate('tanggal_tugas', $today)
-            ->with('area:id,nama_area,kode_area')
-            ->orderBy('jam_mulai_rencana')
-            ->get();
 
         return [
             'kartuTugas' => [
@@ -62,7 +53,6 @@ class DashboardService
                 'disetujui' => $laporanCounts['disetujui'] ?? 0,
                 'ditolak' => $laporanCounts['ditolak'] ?? 0,
             ],
-            'tugasHariIni' => $tugasHariIni,
         ];
     }
 

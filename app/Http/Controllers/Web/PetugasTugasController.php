@@ -17,20 +17,32 @@ class PetugasTugasController extends Controller
     public function __construct(private PenugasanService $penugasanService) {}
 
     /**
-     * Daftar tugas milik petugas yang login, dengan filter opsional.
+     * Daftar tugas milik petugas yang login.
+     * Tab "hari_ini" (default) dan "riwayat".
      */
     public function index(Request $request): View
     {
         /** @var User $user */
         $user = auth()->user();
 
-        $filter = $request->only(['status', 'q']);
+        $tab = $request->input('tab', 'hari_ini');
 
-        $penugasans = $this->penugasanService->indexSaya($user, $filter);
+        $filterHariIni = $request->only(['status', 'q']);
+        $filterRiwayat = $request->only(['status', 'q', 'tanggal']);
+
+        if ($tab === 'riwayat') {
+            $penugasans = $this->penugasanService->indexSayaRiwayat($user, $filterRiwayat);
+        } else {
+            $tab = 'hari_ini';
+            $penugasans = $this->penugasanService->indexSayaHariIni($user, $filterHariIni);
+        }
 
         return view('web.petugas.tugas.index', [
             'penugasans' => $penugasans,
-            'filter' => $filter,
+            'tab' => $tab,
+            'filterHariIni' => $filterHariIni,
+            'filterRiwayat' => $filterRiwayat,
+            'now' => now('Asia/Jakarta'),
             'pageTitle' => 'Tugas Saya',
         ]);
     }
@@ -50,8 +62,12 @@ class PetugasTugasController extends Controller
             'laporanPekerjaan.verifikasi.supervisor',
         ]);
 
+        $statusEfektif = $this->penugasanService->statusEfektif($penugasan);
+
         return view('web.petugas.tugas.show', [
             'penugasan' => $penugasan,
+            'statusEfektif' => $statusEfektif,
+            'now' => now('Asia/Jakarta'),
             'pageTitle' => 'Detail Tugas',
         ]);
     }

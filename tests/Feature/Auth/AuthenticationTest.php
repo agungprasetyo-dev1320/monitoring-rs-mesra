@@ -19,7 +19,8 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
-        $user = User::factory()->create();
+        /** @var User $user */
+        $user = User::factory()->create(['peran' => 'petugas', 'status_aktif' => true]);
 
         $response = $this->post('/login', [
             'email' => $user->email,
@@ -27,11 +28,12 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('petugas.dashboard'));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
+        /** @var User $user */
         $user = User::factory()->create();
 
         $this->post('/login', [
@@ -44,11 +46,12 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_logout(): void
     {
+        /** @var User $user */
         $user = User::factory()->create();
 
         $response = $this->actingAs($user)->post('/logout');
 
         $this->assertGuest();
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('login'));
     }
 }

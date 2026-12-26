@@ -19,10 +19,10 @@ return new class extends Migration
             $table->text('instruksi')->nullable();
             $table->enum('status_penugasan', ['dijadwalkan', 'dikerjakan', 'selesai'])->default('dijadwalkan');
             $table->timestamps();
-            $table->index('id_petugas', 'idx_id_petugas');
-            $table->index('id_area', 'idx_id_area');
-            $table->index('status_penugasan', 'idx_status_penugasan');
-            $table->index('tanggal_tugas', 'idx_tanggal_tugas');
+            $table->index('id_petugas', 'idx_penugasan_id_petugas');
+            $table->index('id_area', 'idx_penugasan_id_area');
+            $table->index('status_penugasan', 'idx_penugasan_status');
+            $table->index('tanggal_tugas', 'idx_penugasan_tanggal_tugas');
         });
     }
 

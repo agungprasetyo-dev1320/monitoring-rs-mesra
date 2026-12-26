@@ -1,89 +1,197 @@
 <x-layouts.shell title="Dasbor">
 
-@php $pageTitle = 'Dasbor'; @endphp
+@php
+    $jam  = (int) $now->format('H');
+    $sapa = $jam < 11 ? 'Selamat pagi' : ($jam < 15 ? 'Selamat siang' : ($jam < 19 ? 'Selamat sore' : 'Selamat malam'));
+    $tgl  = $now->translatedFormat('l, d F Y');
+@endphp
 
-
-    {{-- Kartu statistik tugas hari ini --}}
-    <div class="grid grid-cols-2 gap-4 mb-4 lg:grid-cols-4">
-        <x-stat-card
-            label="Dijadwalkan"
-            :value="$kartuTugas['dijadwalkan']"
-            icon='<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>'
-        />
-        <x-stat-card
-            label="Dikerjakan"
-            :value="$kartuTugas['dikerjakan']"
-            icon='<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
-        />
-        <x-stat-card
-            label="Selesai"
-            :value="$kartuTugas['selesai']"
-            icon='<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>'
-        />
-        <x-stat-card
-            label="Total Tugas"
-            :value="$kartuTugas['total']"
-            icon='<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>'
-            :accent="true"
-        />
+{{-- Sapaan --}}
+<div class="db-hero">
+    <div>
+        <h2 class="db-hero__name">{{ $sapa }}, {{ $namaDepan }}</h2>
+        <p class="db-hero__tgl">{{ $tgl }}</p>
     </div>
+    <a href="{{ route('petugas.tugas.index') }}" class="db-hero__btn">
+        Tugas hari ini
+        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+        </svg>
+    </a>
+</div>
 
-    {{-- Kartu statistik laporan --}}
-    <div class="grid grid-cols-2 gap-4 mb-6 lg:grid-cols-4">
-        <x-stat-card
-            label="Menunggu"
-            :value="$kartuLaporan['menunggu']"
-            icon='<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
-        />
-        <x-stat-card
-            label="Minta Revisi"
-            :value="$kartuLaporan['minta_revisi']"
-            icon='<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>'
-        />
-        <x-stat-card
-            label="Disetujui"
-            :value="$kartuLaporan['disetujui']"
-            icon='<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>'
-        />
-        <x-stat-card
-            label="Ditolak"
-            :value="$kartuLaporan['ditolak']"
-            icon='<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>'
-        />
+{{-- Tugas hari ini --}}
+<p class="db-section">Tugas hari ini</p>
+<div class="db-grid">
+    <div class="db-card" style="--accent:#2563eb;--soft:#eff6ff">
+        <span class="db-card__val">{{ $kartuTugas['dijadwalkan'] }}</span>
+        <span class="db-card__lbl">Dijadwalkan</span>
+        <span class="db-card__bar"></span>
     </div>
+    <div class="db-card" style="--accent:#d97706;--soft:#fffbeb">
+        <span class="db-card__val">{{ $kartuTugas['dikerjakan'] }}</span>
+        <span class="db-card__lbl">Dikerjakan</span>
+        <span class="db-card__bar"></span>
+    </div>
+    <div class="db-card" style="--accent:#16a34a;--soft:#f0fdf4">
+        <span class="db-card__val">{{ $kartuTugas['selesai'] }}</span>
+        <span class="db-card__lbl">Selesai</span>
+        <span class="db-card__bar"></span>
+    </div>
+    <div class="db-card db-card--solid">
+        <span class="db-card__val">{{ $kartuTugas['total'] }}</span>
+        <span class="db-card__lbl">Total tugas</span>
+    </div>
+</div>
 
-    {{-- Daftar tugas hari ini --}}
-    <x-table-card title="Tugas Hari Ini">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>Area</th>
-                    <th>Status</th>
-                    <th>Jam Mulai</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($tugasHariIni as $tugas)
-                    <tr>
-                        <td>{{ $tugas->area->nama_area ?? '-' }}</td>
-                        <td><x-status-pill :status="$tugas->status_penugasan" /></td>
-                        <td>{{ $tugas->jam_mulai_rencana ?? '-' }}</td>
-                        <td>
-                            <a href="{{ route('petugas.tugas.show', $tugas->id) }}" class="btn btn-secondary btn-sm">
-                                Detail
-                            </a>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="4">
-                            <x-empty-state message="Tidak ada tugas hari ini." />
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </x-table-card>
+{{-- Laporan --}}
+<p class="db-section" style="margin-top:1.75rem">Laporan pekerjaan</p>
+<div class="db-grid">
+    <div class="db-card" style="--accent:#475569;--soft:#f8fafc">
+        <span class="db-card__val">{{ $kartuLaporan['menunggu'] }}</span>
+        <span class="db-card__lbl">Menunggu</span>
+        <span class="db-card__bar"></span>
+    </div>
+    <div class="db-card" style="--accent:#ea580c;--soft:#fff7ed">
+        <span class="db-card__val">{{ $kartuLaporan['minta_revisi'] }}</span>
+        <span class="db-card__lbl">Minta revisi</span>
+        <span class="db-card__bar"></span>
+        @if ($kartuLaporan['minta_revisi'] > 0)
+            <a href="{{ route('petugas.riwayat.index') }}" class="db-card__link">Lihat &rsaquo;</a>
+        @endif
+    </div>
+    <div class="db-card" style="--accent:#16a34a;--soft:#f0fdf4">
+        <span class="db-card__val">{{ $kartuLaporan['disetujui'] }}</span>
+        <span class="db-card__lbl">Disetujui</span>
+        <span class="db-card__bar"></span>
+    </div>
+    <div class="db-card" style="--accent:#dc2626;--soft:#fff1f2">
+        <span class="db-card__val">{{ $kartuLaporan['ditolak'] }}</span>
+        <span class="db-card__lbl">Ditolak</span>
+        <span class="db-card__bar"></span>
+    </div>
+</div>
+
+<style>
+/* Hero */
+.db-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    background: linear-gradient(130deg, #0f766e, #14b8a6);
+    border-radius: 1rem;
+    padding: 1.375rem 1.5rem;
+    margin-bottom: 1.75rem;
+    flex-wrap: wrap;
+}
+.db-hero__name {
+    margin: 0 0 .2rem;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: #fff;
+}
+.db-hero__tgl {
+    margin: 0;
+    font-size: .8125rem;
+    color: rgba(255,255,255,.6);
+}
+.db-hero__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .5rem 1rem;
+    border-radius: .625rem;
+    background: rgba(255,255,255,.15);
+    color: #fff;
+    font-size: .8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background .15s;
+}
+.db-hero__btn:hover { background: rgba(255,255,255,.25); }
+
+/* Label seksi */
+.db-section {
+    margin: 0 0 .75rem;
+    font-size: .6875rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+/* Grid */
+.db-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .875rem;
+}
+@media (min-width: 640px) {
+    .db-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* Kartu */
+.db-card {
+    position: relative;
+    background: #fff;
+    border: 1px solid #f1f5f9;
+    border-radius: .875rem;
+    padding: 1.125rem 1.125rem .875rem;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+    transition: box-shadow .15s, transform .15s;
+    overflow: hidden;
+}
+.db-card:hover {
+    box-shadow: 0 4px 14px rgba(0,0,0,.08);
+    transform: translateY(-1px);
+}
+.db-card__val {
+    font-size: 2.125rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--accent, #0f172a);
+    letter-spacing: -.03em;
+}
+.db-card__lbl {
+    margin-top: .3rem;
+    font-size: .78125rem;
+    font-weight: 500;
+    color: #64748b;
+}
+/* Garis warna bawah */
+.db-card__bar {
+    display: block;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--accent, #cbd5e1);
+    opacity: .35;
+    border-radius: 0 0 .875rem .875rem;
+}
+/* Link kecil */
+.db-card__link {
+    margin-top: .5rem;
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+    width: fit-content;
+}
+.db-card__link:hover { text-decoration: underline; }
+
+/* Kartu solid (Total tugas) */
+.db-card--solid {
+    background: linear-gradient(130deg, #0f766e, #14b8a6);
+    border-color: transparent;
+    box-shadow: 0 4px 14px rgba(15,118,110,.25);
+}
+.db-card--solid .db-card__val { color: #fff; }
+.db-card--solid .db-card__lbl { color: rgba(255,255,255,.7); }
+</style>
 
 </x-layouts.shell>

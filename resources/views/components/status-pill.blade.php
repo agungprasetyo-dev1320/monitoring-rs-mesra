@@ -6,6 +6,7 @@ $map = [
     'dijadwalkan' => ['label' => 'Dijadwalkan', 'bg' => '#dbeafe', 'color' => '#1d4ed8'],
     'dikerjakan'  => ['label' => 'Dikerjakan',  'bg' => '#fef9c3', 'color' => '#a16207'],
     'selesai'     => ['label' => 'Selesai',     'bg' => '#dcfce7', 'color' => '#15803d'],
+    'terlambat'   => ['label' => 'Terlambat',   'bg' => '#fee2e2', 'color' => '#dc2626'],
     // Status Laporan
     'menunggu'    => ['label' => 'Menunggu',    'bg' => '#fef9c3', 'color' => '#a16207'],
     'minta_revisi'=> ['label' => 'Minta Revisi','bg' => '#ffedd5', 'color' => '#c2410c'],

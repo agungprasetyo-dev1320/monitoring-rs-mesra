@@ -15,7 +15,7 @@ return new class extends Migration
             $table->text('keterangan_foto')->nullable();
             $table->timestamp('waktu_unggah');
             $table->timestamps();
-            $table->index('id_laporan', 'idx_id_laporan');
+            $table->index('id_laporan', 'idx_foto_laporan_id_laporan');
         });
     }
 

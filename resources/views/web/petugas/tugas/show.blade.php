@@ -1,8 +1,37 @@
 <x-layouts.shell title="Detail Tugas">
 
+@php
+    $today        = $now->toDateString();
+    $tglTugas     = $penugasan->tanggal_tugas->toDateString();
+    $nowMenit     = (int) $now->format('H') * 60 + (int) $now->format('i');
+    $mulaiMenit   = (int) substr($penugasan->jam_mulai_rencana, 0, 2) * 60
+                  + (int) substr($penugasan->jam_mulai_rencana, 3, 2);
+    $selesaiMenit = (int) substr($penugasan->jam_selesai_rencana, 0, 2) * 60
+                  + (int) substr($penugasan->jam_selesai_rencana, 3, 2);
+    $jamMulaiStr   = substr($penugasan->jam_mulai_rencana, 0, 5);
+    $jamSelesaiStr = substr($penugasan->jam_selesai_rencana, 0, 5);
+    $statusDb      = $penugasan->status_penugasan;
+
+    // Kondisi waktu
+    $hariIni          = $tglTugas === $today;
+    $sudahLewatHari   = $tglTugas < $today;
+    $belumWaktunya    = $hariIni && $nowMenit < $mulaiMenit;
+    $dalamSesi        = $hariIni && $nowMenit >= $mulaiMenit && $nowMenit <= $selesaiMenit;
+    $lewatJamSelesai  = $hariIni && $nowMenit > $selesaiMenit;
+
+    // Apakah bisa mulai
+    $bisaMulai = $statusDb === 'dijadwalkan' && $hariIni && $nowMenit >= $mulaiMenit;
+
+    // Apakah bisa lapor (antara jam mulai–selesai atau terlambat di hari yang sama)
+    $bisaLapor = $statusDb === 'dikerjakan' && $hariIni;
+
+    // Apakah ada laporan yang bisa direvisi (minta_revisi)
+    $laporanRevisi = $penugasan->laporanPekerjaan->firstWhere('status_laporan', 'minta_revisi');
+@endphp
+
 <div class="page-header">
     <div>
-        <a href="{{ route('petugas.tugas.index') }}" class="text-sm text-gray-500 hover:text-gray-700">&larr; Kembali ke Daftar Tugas</a>
+        <a href="{{ route('petugas.tugas.index') }}" class="text-sm text-gray-500 hover:text-gray-700">&larr; Kembali</a>
         <h1 class="page-title mt-1">Detail Tugas</h1>
     </div>
 </div>
@@ -18,7 +47,7 @@
         </div>
         <div>
             <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Status</div>
-            <x-status-pill :status="$penugasan->status_penugasan" />
+            <x-status-pill :status="$statusEfektif" />
         </div>
         <div>
             <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Tanggal</div>
@@ -26,7 +55,7 @@
         </div>
         <div>
             <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Jam Rencana</div>
-            <div class="text-gray-900">{{ $penugasan->jam_mulai_rencana }} &ndash; {{ $penugasan->jam_selesai_rencana }}</div>
+            <div class="text-gray-900">{{ $jamMulaiStr }} &ndash; {{ $jamSelesaiStr }}</div>
         </div>
         @if ($penugasan->instruksi)
             <div class="md:col-span-2">
@@ -37,34 +66,78 @@
     </div>
 </div>
 
-{{-- Form Mulai Kerja --}}
-@if ($penugasan->status_penugasan === 'dijadwalkan')
+{{-- ═══ MULAI PEKERJAAN ═══ --}}
+@if ($statusDb === 'dijadwalkan' && $hariIni)
     <div class="section-card">
         <h2 class="section-title">Mulai Pekerjaan</h2>
-        <p class="text-sm text-gray-500 mb-4">Pindai atau masukkan kode QR yang tertera pada area kebersihan untuk memulai tugas.</p>
-        @if (session('flash_error'))
-            <div class="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
-                {{ session('flash_error') }}
+
+        @if ($belumWaktunya)
+            {{-- Belum waktunya: tombol nonaktif --}}
+            <div class="flex items-center gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200 mb-4">
+                <svg class="w-5 h-5 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span class="text-sm text-amber-700">Belum waktunya, mulai pukul <strong>{{ $jamMulaiStr }}</strong>.</span>
             </div>
+            <button type="button" class="btn btn-primary opacity-50 cursor-not-allowed" disabled>
+                Mulai Pekerjaan
+            </button>
+
+        @else
+            {{-- Sudah waktunya atau lewat jam selesai tapi hari sama --}}
+            @if ($lewatJamSelesai)
+                <div class="flex items-center gap-3 p-3 rounded-lg bg-red-50 border border-red-200 mb-4">
+                    <svg class="w-5 h-5 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                    <span class="text-sm text-red-700">Waktu tugas sudah lewat (pukul {{ $jamSelesaiStr }}). Laporan tetap tercatat terlambat.</span>
+                </div>
+            @endif
+
+            <p class="text-sm text-gray-500 mb-4">Pindai atau masukkan kode QR yang tertera pada area kebersihan untuk memulai tugas.</p>
+            @if (session('flash_error'))
+                <div class="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
+                    {{ session('flash_error') }}
+                </div>
+            @endif
+            <form action="{{ route('petugas.tugas.mulai', $penugasan) }}" method="POST"
+                  class="flex gap-3 items-end flex-wrap">
+                @csrf
+                <div class="flex-1 min-w-0" style="max-width:360px">
+                    <label class="form-label">Kode QR Area <span class="text-red-500">*</span></label>
+                    <input type="text" name="qr_code_data" class="form-input"
+                           placeholder="Contoh: AREA-IGD-AB12CD34" required value="{{ old('qr_code_data') }}">
+                </div>
+                <button type="submit" class="btn btn-primary">Mulai Pekerjaan</button>
+            </form>
         @endif
-        <form action="{{ route('petugas.tugas.mulai', $penugasan) }}" method="POST" class="flex gap-3 items-end flex-wrap">
-            @csrf
-            <div class="flex-1 min-w-0" style="max-width:360px">
-                <label class="form-label">Kode QR Area <span class="text-red-500">*</span></label>
-                <input type="text" name="qr_code_data" class="form-input"
-                       placeholder="Contoh: AREA-IGD-AB12CD34" required value="{{ old('qr_code_data') }}">
-            </div>
-            <button type="submit" class="btn btn-primary">Mulai Pekerjaan</button>
-        </form>
+    </div>
+
+@elseif ($statusDb === 'dijadwalkan' && $sudahLewatHari)
+    {{-- Tanggal sudah lewat, belum sempat dimulai --}}
+    <div class="section-card">
+        <div class="flex items-center gap-3 p-3 rounded-lg bg-red-50 border border-red-200">
+            <svg class="w-5 h-5 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+            </svg>
+            <span class="text-sm text-red-700">Tugas tidak dapat dikerjakan. Tanggal penugasan sudah lewat.</span>
+        </div>
     </div>
 @endif
 
-{{-- Laporan Pekerjaan --}}
+{{-- ═══ LAPORAN PEKERJAAN ═══ --}}
 <div class="section-card">
     <div class="flex items-center justify-between mb-4">
         <h2 class="section-title mb-0">Laporan Pekerjaan</h2>
-        @if ($penugasan->status_penugasan === 'dikerjakan')
-            <span class="text-xs text-green-700 bg-green-50 px-3 py-1 rounded-full font-medium">Tugas sedang dikerjakan</span>
+        @if ($bisaLapor)
+            @if ($dalamSesi)
+                <span class="text-xs text-green-700 bg-green-50 px-3 py-1 rounded-full font-medium">Tugas sedang dikerjakan</span>
+            @elseif ($lewatJamSelesai)
+                <span class="text-xs text-red-700 bg-red-50 px-3 py-1 rounded-full font-medium">Terlambat — laporan masih bisa dikirim</span>
+            @endif
         @endif
     </div>
 
@@ -84,8 +157,8 @@
                     @if ($laporan->foto->isNotEmpty())
                         <div class="flex flex-wrap gap-2 mb-3">
                             @foreach ($laporan->foto as $foto)
-                                <a href="{{ Storage::disk('public')->url($foto->path) }}" target="_blank">
-                                    <img src="{{ Storage::disk('public')->url($foto->path) }}"
+                                <a href="{{ $foto->url }}" target="_blank">
+                                    <img src="{{ $foto->url }}"
                                          class="w-20 h-20 object-cover rounded-lg border border-gray-200" alt="Foto">
                                 </a>
                             @endforeach
@@ -111,9 +184,18 @@
         </div>
     @endif
 
-    {{-- Form kirim laporan --}}
-    @if ($penugasan->status_penugasan === 'dikerjakan')
+    {{-- Form kirim laporan (hari yang sama, status dikerjakan, belum lewat tanggal) --}}
+    @if ($bisaLapor)
         <div class="mt-6 pt-6 border-t border-gray-200">
+            @if ($lewatJamSelesai)
+                <div class="flex items-center gap-2 mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200">
+                    <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    </svg>
+                    <span class="text-sm text-amber-700">Jam selesai sudah lewat. Laporan ini akan tercatat terlambat.</span>
+                </div>
+            @endif
             <h3 class="text-sm font-semibold text-gray-700 mb-4">Kirim Laporan Pekerjaan</h3>
             <form action="{{ route('petugas.laporan.store') }}" method="POST" enctype="multipart/form-data">
                 @csrf
@@ -131,8 +213,48 @@
                     <p class="text-xs text-gray-500 mt-1">JPEG/PNG/WEBP, maks. 5 MB per file</p>
                     @error('foto')<p class="text-red-600 text-sm mt-1">{{ $message }}</p>@enderror
                     @error('foto.*')<p class="text-red-600 text-sm mt-1">{{ $message }}</p>@enderror
+                    @error('sesi')<p class="text-red-600 text-sm mt-1">{{ $message }}</p>@enderror
                 </div>
                 <button type="submit" class="btn btn-primary">Kirim Laporan</button>
+            </form>
+        </div>
+    @elseif ($sudahLewatHari && $statusDb === 'dikerjakan')
+        {{-- Dikerjakan tapi tanggal sudah lewat: hanya tampilkan info --}}
+        <div class="mt-4 pt-4 border-t border-gray-200 flex items-center gap-3 p-3 rounded-lg bg-red-50 border border-red-200">
+            <svg class="w-5 h-5 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 115.636 5.636m12.728 12.728L5.636 5.636"/>
+            </svg>
+            <span class="text-sm text-red-700">Laporan tidak dapat dikirim. Tanggal penugasan sudah lewat.</span>
+        </div>
+    @endif
+
+    {{-- Laporan yang diminta revisi: tetap bisa diperbaiki --}}
+    @if ($laporanRevisi)
+        <div class="mt-6 pt-6 border-t border-gray-200">
+            <div class="flex items-center gap-2 mb-4 p-3 rounded-lg bg-orange-50 border border-orange-200">
+                <svg class="w-4 h-4 text-orange-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                </svg>
+                <span class="text-sm text-orange-700 font-medium">Supervisor meminta revisi laporan. Silakan perbarui laporan di bawah.</span>
+            </div>
+            <h3 class="text-sm font-semibold text-gray-700 mb-4">Perbarui Laporan #{{ $laporanRevisi->id }}</h3>
+            <form action="{{ route('petugas.laporan.update', $laporanRevisi) }}"
+                  method="POST" enctype="multipart/form-data">
+                @csrf
+                @method('POST')
+                <div class="form-group">
+                    <label class="form-label">Catatan Pekerjaan</label>
+                    <textarea name="catatan_pekerjaan" class="form-input" rows="3">{{ old('catatan_pekerjaan', $laporanRevisi->catatan_pekerjaan) }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Tambah Foto Baru</label>
+                    <input type="file" name="foto_baru[]" class="form-input" multiple
+                           accept="image/jpeg,image/png,image/webp">
+                    <p class="text-xs text-gray-500 mt-1">JPEG/PNG/WEBP, maks. 5 MB per file</p>
+                </div>
+                <button type="submit" class="btn btn-primary">Simpan Revisi</button>
             </form>
         </div>
     @endif

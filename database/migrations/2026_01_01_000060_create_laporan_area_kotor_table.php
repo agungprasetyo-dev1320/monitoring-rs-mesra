@@ -20,11 +20,11 @@ return new class extends Migration
             $table->text('catatan_tindak_lanjut')->nullable();
             $table->timestamp('updated_status_at')->nullable();
             $table->timestamps();
-            $table->index('id_area', 'idx_id_area');
-            $table->index('id_pelapor', 'idx_id_pelapor');
-            $table->index('prioritas', 'idx_prioritas');
-            $table->index('status_tindak_lanjut', 'idx_status_tindak_lanjut');
-            $table->index('waktu_lapor', 'idx_waktu_lapor');
+            $table->index('id_area', 'idx_lap_akotor_id_area');
+            $table->index('id_pelapor', 'idx_lap_akotor_id_pelapor');
+            $table->index('prioritas', 'idx_lap_akotor_prioritas');
+            $table->index('status_tindak_lanjut', 'idx_lap_akotor_status');
+            $table->index('waktu_lapor', 'idx_lap_akotor_waktu_lapor');
         });
     }
 

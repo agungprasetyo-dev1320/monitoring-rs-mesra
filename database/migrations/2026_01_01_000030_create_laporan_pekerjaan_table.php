@@ -16,9 +16,9 @@ return new class extends Migration
             $table->text('catatan_pekerjaan')->nullable();
             $table->enum('status_laporan', ['menunggu', 'minta_revisi', 'disetujui', 'ditolak'])->default('menunggu');
             $table->timestamps();
-            $table->index('id_penugasan', 'idx_id_penugasan');
-            $table->index('id_petugas', 'idx_id_petugas');
-            $table->index('status_laporan', 'idx_status_laporan');
+            $table->index('id_penugasan', 'idx_lap_pekerjaan_id_penugasan');
+            $table->index('id_petugas', 'idx_lap_pekerjaan_id_petugas');
+            $table->index('status_laporan', 'idx_lap_pekerjaan_status');
         });
     }
 
