@@ -22,7 +22,6 @@
             ['route' => 'petugas.tugas.index',      'label' => 'Tugas Saya'],
             ['route' => 'petugas.areakotor.index',  'label' => 'Laporan Area Kotor'],
             ['route' => 'petugas.kekurangan.index', 'label' => 'Laporan Kekurangan'],
-            ['route' => 'petugas.riwayat.index',    'label' => 'Riwayat Laporan'],
             ['route' => 'profil.show',              'label' => 'Profil'],
         ],
         'supervisor' => [
