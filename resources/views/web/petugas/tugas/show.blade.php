@@ -255,8 +255,6 @@
                                      class="w-20 h-20 object-cover rounded-lg border border-gray-200 cursor-pointer hover:opacity-90 transition-opacity" alt="Foto">
                             @endforeach
                         </div>
-                            @endforeach
-                        </div>
                     @endif
                     @if ($laporan->verifikasi)
                         <div class="p-3 rounded-lg bg-gray-50 border border-gray-200">
