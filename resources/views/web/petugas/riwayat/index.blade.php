@@ -289,27 +289,7 @@
 
 {{-- Data laporan untuk JS --}}
 <script>
-    const dataLaporans = @json($laporans->map(function ($l) use ($statusColors, $statusLabels) {
-        return [
-            'id'          => $l->id,
-            'area'        => $l->penugasan?->area?->nama_area ?? '-',
-            'tanggal'     => $l->penugasan?->tanggal_tugas?->format('d/m/Y') ?? '-',
-            'waktu_lapor' => $l->waktu_lapor?->format('d/m/Y H:i') ?? '-',
-            'catatan'     => $l->catatan_pekerjaan ?? null,
-            'status'      => $l->status_laporan,
-            'status_label'=> $statusLabels[$l->status_laporan] ?? ucfirst($l->status_laporan),
-            'status_color'=> $statusColors[$l->status_laporan] ?? 'bg-gray-100 text-gray-600',
-            'fotos'       => $l->foto->map(fn ($f) => $f->url)->values()->toArray(),
-            'verifikasi'  => $l->verifikasi ? [
-                'catatan'    => $l->verifikasi->catatan_verifikasi,
-                'supervisor' => $l->verifikasi->supervisor?->nama_lengkap ?? '-',
-                'waktu'      => $l->verifikasi->waktu_verifikasi?->format('d/m/Y H:i') ?? '-',
-            ] : null,
-            'url_tugas'   => $l->id_penugasan
-                ? route('petugas.tugas.show', $l->id_penugasan)
-                : null,
-        ];
-    })->keyBy('id'));
+    const dataLaporans = @json($laporanData);
 
     function bukaModal(id) {
         const d = dataLaporans[id];
