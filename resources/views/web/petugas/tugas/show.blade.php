@@ -96,22 +96,115 @@
                 </div>
             @endif
 
-            <p class="text-sm text-gray-500 mb-4">Pindai atau masukkan kode QR yang tertera pada area kebersihan untuk memulai tugas.</p>
+            <p class="text-sm text-gray-500 mb-4">Pindai QR Code pada area kebersihan atau masukkan kode secara manual untuk memulai tugas.</p>
             @if (session('flash_error'))
                 <div class="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">
                     {{ session('flash_error') }}
                 </div>
             @endif
+
+            {{-- QR Scanner --}}
+            <div x-data="qrScanner()" class="mb-4">
+                {{-- Tombol buka scanner --}}
+                <button type="button" @click="toggleScanner()"
+                        class="btn btn-secondary btn-sm mb-3 inline-flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
+                    </svg>
+                    <span x-text="scanning ? 'Tutup Kamera' : 'Scan QR dengan Kamera'"></span>
+                </button>
+
+                {{-- Area kamera --}}
+                <div x-show="scanning" x-transition class="mb-3">
+                    <div class="rounded-xl overflow-hidden border border-gray-200 bg-black" style="max-width:360px;">
+                        <div id="qr-reader" style="width:100%;"></div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">Arahkan kamera ke QR Code area kebersihan.</p>
+                </div>
+
+                {{-- Notif hasil scan --}}
+                <div x-show="scanResult" x-transition
+                     class="mb-3 p-3 rounded-lg bg-green-50 border border-green-200 flex items-center gap-2 text-green-700 text-sm"
+                     style="max-width:360px;">
+                    <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                    </svg>
+                    <span>QR berhasil dipindai: <strong x-text="scanResult"></strong></span>
+                </div>
+            </div>
+
             <form action="{{ route('petugas.tugas.mulai', $penugasan) }}" method="POST"
-                  class="flex gap-3 items-end flex-wrap">
+                  class="flex gap-3 items-end flex-wrap" id="form-mulai-tugas">
                 @csrf
                 <div class="flex-1 min-w-0" style="max-width:360px">
                     <label class="form-label">Kode QR Area <span class="text-red-500">*</span></label>
-                    <input type="text" name="qr_code_data" class="form-input"
+                    <input type="text" name="qr_code_data" id="qr_code_data_input" class="form-input"
                            placeholder="Contoh: AREA-IGD-AB12CD34" required value="{{ old('qr_code_data') }}">
                 </div>
                 <button type="submit" class="btn btn-primary">Mulai Pekerjaan</button>
             </form>
+
+            {{-- html5-qrcode CDN --}}
+            <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+            <script>
+                function qrScanner() {
+                    return {
+                        scanning: false,
+                        scanResult: '',
+                        scanner: null,
+
+                        toggleScanner() {
+                            if (this.scanning) {
+                                this.stopScanner();
+                            } else {
+                                this.startScanner();
+                            }
+                        },
+
+                        startScanner() {
+                            this.scanning = true;
+                            this.scanResult = '';
+
+                            this.$nextTick(() => {
+                                this.scanner = new Html5Qrcode('qr-reader');
+                                const config = {
+                                    fps: 10,
+                                    qrbox: { width: 250, height: 250 },
+                                    aspectRatio: 1.0,
+                                };
+                                this.scanner.start(
+                                    { facingMode: 'environment' },
+                                    config,
+                                    (decodedText) => {
+                                        this.onScanSuccess(decodedText);
+                                    },
+                                    () => {}
+                                ).catch(() => {
+                                    this.scanning = false;
+                                    alert('Tidak dapat mengakses kamera. Pastikan izin kamera diizinkan di browser.');
+                                });
+                            });
+                        },
+
+                        onScanSuccess(decodedText) {
+                            this.scanResult = decodedText;
+                            document.getElementById('qr_code_data_input').value = decodedText;
+                            this.stopScanner();
+                        },
+
+                        stopScanner() {
+                            if (this.scanner) {
+                                this.scanner.stop().then(() => {
+                                    this.scanner.clear();
+                                    this.scanner = null;
+                                }).catch(() => {});
+                            }
+                            this.scanning = false;
+                        },
+                    };
+                }
+            </script>
         @endif
     </div>
 
@@ -157,10 +250,11 @@
                     @if ($laporan->foto->isNotEmpty())
                         <div class="flex flex-wrap gap-2 mb-3">
                             @foreach ($laporan->foto as $foto)
-                                <a href="{{ $foto->url }}" target="_blank">
-                                    <img src="{{ $foto->url }}"
-                                         class="w-20 h-20 object-cover rounded-lg border border-gray-200" alt="Foto">
-                                </a>
+                                <img src="{{ $foto->url }}"
+                                     onclick="bukaLightbox('{{ $foto->url }}')"
+                                     class="w-20 h-20 object-cover rounded-lg border border-gray-200 cursor-pointer hover:opacity-90 transition-opacity" alt="Foto">
+                            @endforeach
+                        </div>
                             @endforeach
                         </div>
                     @endif
@@ -259,5 +353,39 @@
         </div>
     @endif
 </div>
+
+{{-- Lightbox foto --}}
+<div id="lightbox"
+     class="fixed inset-0 z-50 hidden items-center justify-center"
+     style="background:rgba(0,0,0,0.85);"
+     onclick="tutupLightbox()">
+    <button type="button"
+            onclick="tutupLightbox()"
+            class="absolute top-4 right-5 text-white text-3xl leading-none opacity-80 hover:opacity-100"
+            style="font-size:2rem;">&times;</button>
+    <img id="lightbox-img"
+         src=""
+         alt="Foto besar"
+         class="max-w-full max-h-screen rounded-xl shadow-2xl"
+         style="max-width:90vw; max-height:90vh; object-fit:contain;"
+         onclick="event.stopPropagation()">
+</div>
+
+<script>
+    function bukaLightbox(url) {
+        const lb = document.getElementById('lightbox');
+        document.getElementById('lightbox-img').src = url;
+        lb.classList.remove('hidden');
+        lb.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+    }
+    function tutupLightbox() {
+        const lb = document.getElementById('lightbox');
+        lb.classList.add('hidden');
+        lb.classList.remove('flex');
+        document.body.style.overflow = '';
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupLightbox(); });
+</script>
 
 </x-layouts.shell>
