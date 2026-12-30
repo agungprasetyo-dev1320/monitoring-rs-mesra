@@ -8,21 +8,6 @@
         'disetujui'    => 'Disetujui',
         'ditolak'      => 'Ditolak',
     ];
-
-    $statusColors = [
-        'menunggu'     => 'bg-yellow-100 text-yellow-700',
-        'minta_revisi' => 'bg-orange-100 text-orange-700',
-        'disetujui'    => 'bg-green-100 text-green-700',
-        'ditolak'      => 'bg-red-100 text-red-700',
-    ];
-
-    $statusLabels = [
-        'menunggu'     => 'Menunggu',
-        'minta_revisi' => 'Minta Revisi',
-        'disetujui'    => 'Disetujui',
-        'ditolak'      => 'Ditolak',
-    ];
-
     $adaFilter = $filterStatus !== '' || $filterArea !== '' || $filterTanggal !== '';
 @endphp
 
@@ -30,264 +15,214 @@
     <h1 class="page-title">Riwayat Laporan Pekerjaan</h1>
 </div>
 
-{{-- ═══ FILTER ═══ --}}
-<div class="section-card mb-4">
-    {{-- Tab Status --}}
-    <div class="flex flex-wrap gap-2 mb-4">
-        @foreach ($statusOptions as $value => $label)
-            <a href="{{ route('petugas.riwayat.index', array_merge(request()->except(['status', 'page']), ['status' => $value])) }}"
-               class="px-3 py-1.5 rounded-full text-sm font-medium border transition-colors
-                      {{ $filterStatus === $value
-                          ? 'bg-teal-700 text-white border-teal-700'
-                          : 'bg-white text-gray-600 border-gray-300 hover:border-teal-500 hover:text-teal-700' }}">
-                {{ $label }}
-            </a>
-        @endforeach
-    </div>
+<div class="section-card" style="padding:1rem 1.25rem;">
 
-    {{-- Pencarian & tanggal --}}
-    <form method="GET" action="{{ route('petugas.riwayat.index') }}"
-          class="flex flex-wrap gap-3 items-end">
-        @if ($filterStatus !== '')
+    {{-- ═══ FILTER BAR (satu baris) ═══ --}}
+    <form method="GET" action="{{ route('petugas.riwayat.index') }}">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+
+            {{-- Tab status --}}
+            @foreach ($statusOptions as $value => $label)
+                <button type="submit" name="status" value="{{ $value }}"
+                        onclick="this.form.dataset.submittedStatus='{{ $value }}'"
+                        class="px-3 py-1.5 rounded-full text-sm font-medium border transition-colors whitespace-nowrap
+                               {{ $filterStatus === $value
+                                   ? 'bg-teal-700 text-white border-teal-700'
+                                   : 'bg-white text-gray-600 border-gray-300 hover:border-teal-500 hover:text-teal-700' }}">
+                    {{ $label }}
+                </button>
+            @endforeach
+
+            {{-- Spacer --}}
+            <div class="flex-1"></div>
+
+            {{-- Cari area --}}
             <input type="hidden" name="status" value="{{ $filterStatus }}">
-        @endif
-
-        <div class="flex-1 min-w-0" style="min-width:160px; max-width:280px;">
-            <label class="form-label text-xs">Nama Area</label>
             <input type="text" name="area" value="{{ $filterArea }}"
-                   placeholder="Cari nama area..."
-                   class="form-input">
-        </div>
+                   placeholder="Cari area..."
+                   class="form-input" style="width:160px; padding:0.4rem 0.75rem; font-size:0.875rem;">
 
-        <div style="min-width:140px;">
-            <label class="form-label text-xs">Tanggal Tugas</label>
+            {{-- Tanggal --}}
             <input type="date" name="tanggal" value="{{ $filterTanggal }}"
-                   class="form-input">
+                   class="form-input" style="width:150px; padding:0.4rem 0.75rem; font-size:0.875rem;"
+                   onchange="this.form.submit()">
+
+            {{-- Tombol cari (muncul jika ada nilai di area) --}}
+            @if ($filterArea !== '')
+                <button type="submit" class="btn btn-primary btn-sm">Cari</button>
+            @endif
+
+            {{-- Reset --}}
+            @if ($adaFilter)
+                <a href="{{ route('petugas.riwayat.index') }}"
+                   class="btn btn-secondary btn-sm">Reset</a>
+            @endif
+        </div>
+    </form>
+
+    {{-- ═══ TABEL ═══ --}}
+    @if ($laporans->isEmpty())
+        <div class="text-center py-10 text-gray-400 text-sm">Tidak ada laporan yang sesuai.</div>
+    @else
+        {{-- Desktop --}}
+        <div class="hidden md:block overflow-x-auto -mx-1">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width:64px;">Foto</th>
+                        <th>Area</th>
+                        <th>Waktu Lapor</th>
+                        <th>Catatan</th>
+                        <th>Status</th>
+                        <th style="width:72px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($laporans as $laporan)
+                        @php
+                            $d     = $laporanData[$laporan->id];
+                            $foto  = $laporan->foto->first();
+                        @endphp
+                        <tr>
+                            {{-- Foto --}}
+                            <td style="padding:0.5rem 0.75rem;">
+                                @if ($foto)
+                                    <img src="{{ $foto->url }}" alt="Foto"
+                                         onclick="bukaModal({{ $laporan->id }})"
+                                         class="rounded-lg border border-gray-200 object-cover cursor-pointer"
+                                         style="width:48px;height:48px;">
+                                @else
+                                    <div class="rounded-lg border border-gray-200 bg-gray-100 flex items-center justify-center text-gray-400 text-xs"
+                                         style="width:48px;height:48px;">Foto</div>
+                                @endif
+                            </td>
+
+                            {{-- Area --}}
+                            <td>
+                                <div class="font-semibold text-gray-900 text-sm leading-tight">{{ $d['area'] }}</div>
+                                <div class="text-xs text-gray-400">Tugas {{ $d['tanggal'] }}</div>
+                            </td>
+
+                            {{-- Waktu lapor --}}
+                            <td class="text-sm text-gray-700 whitespace-nowrap">
+                                Dilaporkan {{ $laporan->waktu_lapor?->format('d/m, H:i') ?? '-' }}
+                            </td>
+
+                            {{-- Catatan --}}
+                            <td class="text-sm text-gray-600">
+                                @if ($d['catatan'])
+                                    {{ \Illuminate\Support\Str::limit($d['catatan'], 50) }}
+                                @else
+                                    <span class="text-gray-400 italic">Tanpa catatan</span>
+                                @endif
+                            </td>
+
+                            {{-- Status --}}
+                            <td>
+                                <span class="status-pill {{ $d['status_color'] }}">{{ $d['status_label'] }}</span>
+                            </td>
+
+                            {{-- Aksi --}}
+                            <td>
+                                <button type="button" onclick="bukaModal({{ $laporan->id }})"
+                                        class="btn btn-secondary btn-sm">Detail</button>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-sm">Cari</button>
-
-        @if ($adaFilter)
-            <a href="{{ route('petugas.riwayat.index') }}"
-               class="btn btn-secondary btn-sm">Reset</a>
-        @endif
-    </form>
-</div>
-
-{{-- ═══ TABEL ═══ --}}
-@if ($laporans->isEmpty())
-    <div class="section-card">
-        <x-empty-state message="Tidak ada laporan yang sesuai." />
-    </div>
-@else
-    {{-- Tabel — desktop --}}
-    <div class="section-card hidden md:block p-0 overflow-hidden">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th style="width:72px;">Foto</th>
-                    <th>Area &amp; Tanggal Tugas</th>
-                    <th>Waktu Lapor</th>
-                    <th>Catatan</th>
-                    <th>Status</th>
-                    <th style="width:80px;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($laporans as $laporan)
-                    @php
-                        $foto  = $laporan->foto->first();
-                        $warna = $statusColors[$laporan->status_laporan] ?? 'bg-gray-100 text-gray-600';
-                        $label = $statusLabels[$laporan->status_laporan] ?? ucfirst($laporan->status_laporan);
-                        $catatan = $laporan->catatan_pekerjaan
-                            ? \Illuminate\Support\Str::limit($laporan->catatan_pekerjaan, 60)
-                            : null;
-                    @endphp
-                    <tr>
-                        {{-- Foto thumbnail --}}
-                        <td class="px-3">
-                            @if ($foto)
-                                <img src="{{ $foto->url }}"
-                                     alt="Foto"
-                                     class="w-14 h-14 object-cover rounded-lg border border-gray-200 cursor-pointer"
-                                     onclick="bukaModal({{ $laporan->id }})">
-                            @else
-                                <div class="w-14 h-14 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center">
-                                    <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                                              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                                    </svg>
-                                </div>
-                            @endif
-                        </td>
-
-                        {{-- Area & tanggal --}}
-                        <td>
-                            <div class="font-semibold text-gray-900 text-sm">
-                                {{ $laporan->penugasan?->area?->nama_area ?? '-' }}
-                            </div>
-                            <div class="text-xs text-gray-500 mt-0.5">
-                                {{ $laporan->penugasan?->tanggal_tugas?->format('d/m/Y') ?? '-' }}
-                            </div>
-                        </td>
-
-                        {{-- Waktu lapor --}}
-                        <td class="text-sm text-gray-700 whitespace-nowrap">
-                            {{ $laporan->waktu_lapor?->format('d/m/Y H:i') ?? '-' }}
-                        </td>
-
-                        {{-- Catatan --}}
-                        <td class="text-sm text-gray-600">
-                            @if ($catatan)
-                                {{ $catatan }}
-                            @else
-                                <span class="text-gray-400 italic">Tanpa catatan</span>
-                            @endif
-                        </td>
-
-                        {{-- Status --}}
-                        <td>
-                            <span class="status-pill {{ $warna }}">{{ $label }}</span>
-                        </td>
-
-                        {{-- Aksi --}}
-                        <td>
-                            <button type="button"
-                                    onclick="bukaModal({{ $laporan->id }})"
-                                    class="btn btn-secondary btn-sm">
-                                Detail
-                            </button>
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-
-    {{-- Kartu — mobile --}}
-    <div class="md:hidden space-y-3">
-        @foreach ($laporans as $laporan)
-            @php
-                $foto  = $laporan->foto->first();
-                $warna = $statusColors[$laporan->status_laporan] ?? 'bg-gray-100 text-gray-600';
-                $label = $statusLabels[$laporan->status_laporan] ?? ucfirst($laporan->status_laporan);
-                $catatan = $laporan->catatan_pekerjaan
-                    ? \Illuminate\Support\Str::limit($laporan->catatan_pekerjaan, 80)
-                    : null;
-            @endphp
-            <div class="section-card mb-0 flex gap-3 items-start">
-                {{-- Foto --}}
-                @if ($foto)
-                    <img src="{{ $foto->url }}" alt="Foto"
-                         class="w-14 h-14 object-cover rounded-lg border border-gray-200 shrink-0 cursor-pointer"
-                         onclick="bukaModal({{ $laporan->id }})">
-                @else
-                    <div class="w-14 h-14 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0">
-                        <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                        </svg>
-                    </div>
-                @endif
-
-                {{-- Info --}}
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-start justify-between gap-2 mb-1">
-                        <span class="font-semibold text-sm text-gray-900">
-                            {{ $laporan->penugasan?->area?->nama_area ?? '-' }}
-                        </span>
-                        <span class="status-pill {{ $warna }} shrink-0">{{ $label }}</span>
-                    </div>
-                    <div class="text-xs text-gray-500 mb-1">
-                        {{ $laporan->penugasan?->tanggal_tugas?->format('d/m/Y') ?? '-' }}
-                        &bull; {{ $laporan->waktu_lapor?->format('d/m/Y H:i') ?? '-' }}
-                    </div>
-                    <p class="text-xs text-gray-600 mb-2">
-                        @if ($catatan)
-                            {{ $catatan }}
-                        @else
-                            <span class="text-gray-400 italic">Tanpa catatan</span>
+        {{-- Mobile: kartu kompak --}}
+        <div class="md:hidden space-y-2 mt-1">
+            @foreach ($laporans as $laporan)
+                @php
+                    $d    = $laporanData[$laporan->id];
+                    $foto = $laporan->foto->first();
+                @endphp
+                <div class="flex items-center gap-3 p-3 rounded-xl border border-gray-100 bg-gray-50">
+                    @if ($foto)
+                        <img src="{{ $foto->url }}" alt="Foto"
+                             onclick="bukaModal({{ $laporan->id }})"
+                             class="rounded-lg border border-gray-200 object-cover shrink-0 cursor-pointer"
+                             style="width:48px;height:48px;">
+                    @else
+                        <div class="rounded-lg border border-gray-200 bg-white flex items-center justify-center text-gray-400 text-xs shrink-0"
+                             style="width:48px;height:48px;">Foto</div>
+                    @endif
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-semibold text-sm text-gray-900 truncate">{{ $d['area'] }}</span>
+                            <span class="status-pill {{ $d['status_color'] }} shrink-0" style="font-size:0.7rem;">{{ $d['status_label'] }}</span>
+                        </div>
+                        <div class="text-xs text-gray-400">Tugas {{ $d['tanggal'] }} · {{ $laporan->waktu_lapor?->format('d/m H:i') }}</div>
+                        @if ($d['catatan'])
+                            <div class="text-xs text-gray-600 truncate">{{ $d['catatan'] }}</div>
                         @endif
-                    </p>
-                    <button type="button"
-                            onclick="bukaModal({{ $laporan->id }})"
-                            class="btn btn-secondary btn-sm text-xs">
-                        Lihat Detail
-                    </button>
+                    </div>
+                    <button type="button" onclick="bukaModal({{ $laporan->id }})"
+                            class="btn btn-secondary btn-sm shrink-0" style="font-size:0.75rem;">Detail</button>
                 </div>
-            </div>
-        @endforeach
-    </div>
+            @endforeach
+        </div>
 
-    {{-- Pagination --}}
-    <div class="mt-4">
-        {{ $laporans->links() }}
-    </div>
-@endif
+        {{-- Pagination --}}
+        <div class="mt-3">
+            {{ $laporans->links() }}
+        </div>
+    @endif
+</div>
 
 {{-- ═══ MODAL DETAIL ═══ --}}
 <div id="modal-detail"
      class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden"
-     style="background:rgba(0,0,0,0.55);"
-     onclick="if(event.target===this) tutupModal()">
-
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-screen overflow-y-auto"
+     style="background:rgba(0,0,0,0.5);"
+     onclick="if(event.target===this)tutupModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-screen overflow-y-auto"
          onclick="event.stopPropagation()">
 
-        {{-- Header modal --}}
-        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-            <h3 class="font-semibold text-gray-900 text-base" id="modal-judul">Detail Laporan</h3>
-            <button type="button" onclick="tutupModal()"
-                    class="text-gray-400 hover:text-gray-600 transition-colors">
+        {{-- Header --}}
+        <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+            <div>
+                <h3 class="font-semibold text-gray-900 text-sm" id="modal-judul">Detail Laporan</h3>
+                <div class="text-xs text-gray-400 mt-0.5" id="modal-sub"></div>
+            </div>
+            <button type="button" onclick="tutupModal()" class="text-gray-400 hover:text-gray-600">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
             </button>
         </div>
 
-        {{-- Body modal --}}
-        <div class="px-6 py-5 space-y-4">
-            {{-- Status --}}
-            <div class="flex items-center gap-3">
-                <span class="text-sm font-medium text-gray-500">Status:</span>
+        {{-- Body --}}
+        <div class="px-5 py-4 space-y-4">
+            <div class="flex items-center gap-2">
+                <span class="text-xs text-gray-500">Status:</span>
                 <span id="modal-status-pill" class="status-pill"></span>
             </div>
 
-            {{-- Waktu lapor --}}
-            <div>
-                <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Waktu Lapor</div>
-                <div id="modal-waktu" class="text-sm text-gray-800"></div>
-            </div>
-
-            {{-- Catatan --}}
-            <div>
-                <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Catatan Pekerjaan</div>
-                <div id="modal-catatan" class="text-sm text-gray-800"></div>
-            </div>
-
-            {{-- Foto --}}
             <div id="modal-foto-wrap">
-                <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Foto Dokumentasi</div>
+                <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Foto</div>
                 <div id="modal-foto-grid" class="flex flex-wrap gap-2"></div>
             </div>
 
-            {{-- Catatan supervisor --}}
-            <div id="modal-verifikasi-wrap" class="hidden">
+            <div>
+                <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Catatan</div>
+                <div id="modal-catatan" class="text-sm text-gray-800"></div>
+            </div>
+
+            <div id="modal-verifikasi-wrap" class="hidden p-3 bg-gray-50 rounded-xl border border-gray-200">
                 <div class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Catatan Supervisor</div>
-                <div id="modal-verifikasi" class="text-sm text-gray-800 p-3 bg-gray-50 rounded-lg border border-gray-200"></div>
+                <div id="modal-verifikasi" class="text-sm text-gray-800"></div>
                 <div id="modal-verifikator" class="text-xs text-gray-400 mt-1"></div>
             </div>
         </div>
 
-        {{-- Footer modal --}}
-        <div class="px-6 pb-5" id="modal-footer">
-            <button type="button" onclick="tutupModal()"
-                    class="btn btn-secondary w-full">Tutup</button>
-        </div>
+        {{-- Footer --}}
+        <div class="px-5 pb-5" id="modal-footer"></div>
     </div>
 </div>
 
-{{-- Data laporan untuk JS --}}
 <script>
     const dataLaporans = @json($laporanData);
 
@@ -295,25 +230,12 @@
         const d = dataLaporans[id];
         if (!d) return;
 
-        document.getElementById('modal-judul').textContent = d.area + ' — ' + d.tanggal;
+        document.getElementById('modal-judul').textContent = d.area;
+        document.getElementById('modal-sub').textContent   = 'Tugas ' + d.tanggal + ' · Dilaporkan ' + d.waktu_lapor;
 
-        // Status
         const pill = document.getElementById('modal-status-pill');
         pill.textContent = d.status_label;
-        pill.className = 'status-pill ' + d.status_color;
-
-        // Waktu
-        document.getElementById('modal-waktu').textContent = d.waktu_lapor;
-
-        // Catatan
-        const catatanEl = document.getElementById('modal-catatan');
-        if (d.catatan) {
-            catatanEl.textContent = d.catatan;
-            catatanEl.classList.remove('text-gray-400', 'italic');
-        } else {
-            catatanEl.textContent = 'Tanpa catatan';
-            catatanEl.classList.add('text-gray-400', 'italic');
-        }
+        pill.className   = 'status-pill ' + d.status_color;
 
         // Foto
         const grid = document.getElementById('modal-foto-grid');
@@ -322,13 +244,14 @@
         if (d.fotos.length > 0) {
             wrap.classList.remove('hidden');
             d.fotos.forEach(url => {
-                const a = document.createElement('a');
-                a.href = url;
-                a.target = '_blank';
+                const a   = document.createElement('a');
+                a.href    = url;
+                a.target  = '_blank';
                 const img = document.createElement('img');
-                img.src = url;
-                img.className = 'w-24 h-24 object-cover rounded-xl border border-gray-200 hover:opacity-90 transition-opacity';
-                img.alt = 'Foto dokumentasi';
+                img.src   = url;
+                img.className = 'rounded-xl border border-gray-200 object-cover hover:opacity-90 transition-opacity';
+                img.style.cssText = 'width:88px;height:88px;';
+                img.alt   = 'Foto';
                 a.appendChild(img);
                 grid.appendChild(a);
             });
@@ -336,31 +259,40 @@
             wrap.classList.add('hidden');
         }
 
+        // Catatan
+        const catatanEl = document.getElementById('modal-catatan');
+        if (d.catatan) {
+            catatanEl.textContent = d.catatan;
+            catatanEl.className   = 'text-sm text-gray-800';
+        } else {
+            catatanEl.textContent = 'Tanpa catatan';
+            catatanEl.className   = 'text-sm text-gray-400 italic';
+        }
+
         // Verifikasi supervisor
         const vWrap = document.getElementById('modal-verifikasi-wrap');
         if (d.verifikasi && d.verifikasi.catatan) {
             vWrap.classList.remove('hidden');
-            document.getElementById('modal-verifikasi').textContent = d.verifikasi.catatan;
-            document.getElementById('modal-verifikator').textContent =
-                'oleh ' + d.verifikasi.supervisor + ' · ' + d.verifikasi.waktu;
+            document.getElementById('modal-verifikasi').textContent  = d.verifikasi.catatan;
+            document.getElementById('modal-verifikator').textContent = 'oleh ' + d.verifikasi.supervisor + ' · ' + d.verifikasi.waktu;
         } else {
             vWrap.classList.add('hidden');
         }
 
-        // Footer: tombol perbaiki jika minta_revisi
+        // Footer
         const footer = document.getElementById('modal-footer');
         footer.innerHTML = '';
         if (d.status === 'minta_revisi' && d.url_tugas) {
-            const a = document.createElement('a');
-            a.href = d.url_tugas;
-            a.className = 'btn btn-primary w-full mb-2';
+            const a       = document.createElement('a');
+            a.href        = d.url_tugas;
+            a.className   = 'btn btn-primary w-full mb-2';
             a.textContent = 'Perbaiki Laporan';
             footer.appendChild(a);
         }
-        const tutup = document.createElement('button');
-        tutup.type = 'button';
-        tutup.onclick = tutupModal;
-        tutup.className = 'btn btn-secondary w-full';
+        const tutup       = document.createElement('button');
+        tutup.type        = 'button';
+        tutup.onclick     = tutupModal;
+        tutup.className   = 'btn btn-secondary w-full';
         tutup.textContent = 'Tutup';
         footer.appendChild(tutup);
 
@@ -373,9 +305,7 @@
         document.body.style.overflow = '';
     }
 
-    document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') tutupModal();
-    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupModal(); });
 </script>
 
 </x-layouts.shell>
